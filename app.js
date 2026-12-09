@@ -189,7 +189,9 @@
   var retryPromise = null; // in-flight retryPendingSync() pass, if any
 
   // Cover thumbnails from data/covers.json (tools/fetch-covers.mjs), keyed
-  // by normalized title. Optional: a missing file just means no covers.
+  // by normalized title. Optional: a missing file just means no covers —
+  // warned once in the console (site log) so absent covers are visible
+  // instead of failing silently.
   var covers = {};
   function coverKey(title) {
     return String(title || "").replace(/[™®©]/g, "").trim().replace(/\s+/g, " ").toLowerCase();
@@ -201,7 +203,12 @@
   async function loadCovers() {
     try {
       var resp = await fetch("./data/covers.json", { cache: "no-store" });
-      if (!resp.ok) return;
+      if (!resp.ok) {
+        console.warn(
+          "data/covers.json not found (HTTP " + resp.status + "); cover thumbnails disabled — run `npm run covers` to fetch them",
+        );
+        return;
+      }
       var doc = await resp.json();
       covers = (doc && doc.covers) || {};
       renderAll();
