@@ -165,14 +165,19 @@ committed `data/games.json` (and therefore the public site) stays
 stale until the next agent snapshot refresh (procedure above:
 branch `agent/snapshot-YYYY-MM-DD`, validate + stats counts must
 match Sheet Title-cell counts, preview, merge only after approval).
-When Tim reports private edits, refresh promptly so public catches up.
+When Tim reports private edits, refresh promptly when public accuracy
+matters (see "Snapshot cadence" below for batching).
 
-**Fallback unchanged:** if the Worker is unreachable the private UI
-says so plainly, keeps the edit browser-local marked "not saved", and
-offers Export changes. Export produces the identical diff shape
-(`buildChange` in `app.js` is shared by both paths) and the manual
-write-back above still applies. Never claim an edit "synced" before
-the Worker's read-back (`status: "ok"`) confirms it.
+**Fallback:** if the Worker is unreachable the private UI says so
+plainly and keeps the edit browser-local marked "not saved" (pending).
+Pending entries auto-retry on load/reconnect and via the Retry pending
+button; Discard pending drops them only after confirmation. A
+Worker-refused entry (`title-mismatch` / `invalid` / `error`) likewise
+**stays pending** — never silently reverted — for Retry, Export, or
+Discard. Export produces the identical diff shape (`buildChange` in
+`app.js` is shared by both paths) and the manual write-back above
+still applies. Never claim an edit "synced" before the Worker's
+read-back (`status: "ok"`) confirms it.
 
 **Secrets:** the Google service-account key lives ONLY as the
 Cloudflare secret `GOOGLE_SERVICE_ACCOUNT_JSON` on the private Pages
@@ -214,6 +219,11 @@ agent's context, not when systems talk to each other. Follow this:
 - **Routine edits need no agent.** Private-site taps post one diff
   entry each (batch ≤ 50) to the Worker, which title-checks, writes,
   and reads back server-side. Don't re-apply them via connector.
+  Rapid taps on the *same* game can race (concurrent POSTs, snapshot
+  adoption order); different games are independent. For bulk edits,
+  prefer one Export batch (≤ 50/post) over n live taps — each tap
+  otherwise hauls a full-snapshot response. See "Snapshot cadence"
+  below.
 - **Refresh snapshots without flooding context.** Preferred path:
   capture the fresh snapshot from an authenticated private-session
   Worker response (any successful write returns one; use an
@@ -235,6 +245,75 @@ agent's context, not when systems talk to each other. Follow this:
   below); a one-field change should be a ~3-line diff. A huge diff
   means ordering/formatting drift — stop and canonicalize instead
   of committing churn.
+
+## Snapshot cadence, freshness, and shopping dedupe
+
+**When to refresh — in batches, not per tap.** The Sheet is always
+current; the committed snapshot is only a publishing artifact. A
+private tap already shows the Worker-confirmed value in-tab, so
+public/deployed lag mid-session is fine. Refresh the **live
+deployment repo's** `data/games.json` (only that repo — both deployed
+sites build from it, the public one via the variant transform; a
+template repo's example snapshot changes only when fixtures are
+regenerated, never with real library data) when:
+
+- a batch/session of approved private edits is finished (one refresh
+  for the batch; a one-field change is a ~3-line diff);
+- purchases have been cataloged (same day, so the snapshot stays a
+  trustworthy dedupe index);
+- before a shopping/dedupe session, if the Sheet may have changed
+  since `meta.generatedAt`;
+- after manual bulk Sheet edits — especially row moves/deletes
+  (refresh afterwards, and warn that pending browser exports should
+  be regenerated: pending entries are keyed by platform + row);
+- public accuracy promptly matters, or on the periodic independent
+  CSV audit (not for every publish).
+
+Don't refresh mid-burst or while intended edits are still only
+pending in a browser (pending = not in the Sheet, so not captured);
+resolve/retry/export those first, or expect a follow-up refresh.
+
+**Freshness timestamps (known gap).** `meta.generatedAt` is a precise
+capture timestamp (Worker snapshot creation, after the tab reads) —
+that's the snapshot's as-of time. No Sheet `modifiedTime` is stored
+in the schema, and none is currently readable with the available
+auth (the Sheet is not link-shared for gviz; Drive/Sheets API calls
+with a browser session return 403). The Sheets UI "Last edit was…"
+tooltip is only relative/manual evidence. So: record capture time +
+probe (below) in the PR/diff report, and never claim "Sheet unchanged
+since capture" solely from `generatedAt`. If Drive read scope becomes
+available, storing a `sheetModifiedAt` and comparing
+`sheetModifiedAt > generatedAt` would make staleness machine-checkable.
+
+**Probe safety (Worker capture).** The idempotent same-value probe is
+a real, title-checked write of the *deployed* value. Choose a
+low-risk, obscure target the user has not just edited (e.g. a
+Slop-tier / no-status game), avoid any game the user just named as
+edited if you can, and **disclose the probe** (platform/row/title/
+field/value + readBack) in your diff report/PR. If that exact cell
+was just changed in the Sheet, the probe would revert it — disclosure
+lets the user spot and restore it.
+
+**Shopping dedupe.** Before the user buys: refresh first if the
+snapshot may be stale (above). Grep/`games-cli search` the snapshot
+first (local, title lines only — never dump the library into
+context): exact title on the intended platform, then variants
+(punctuation/accents stripped, e.g. Pokémon→pokemon; edition words
+removed; distinctive-token/franchise search). Present three buckets
+with candidate platform/row/tier/status/date acquired: **already
+owned** (same platform), **owned elsewhere / near match** (other
+platform, port/remaster/edition — distinct purchases, user's call),
+**not found** (suggest the target tab). Do not add wishlist titles to
+the Sheet. Only after the user confirms they bought/got a game,
+catalog it per "Cataloging new purchases" (one appended row per base
+game in a bundle; DLC/season pass in Notes unless told otherwise).
+Checkout/payment is always the user's.
+
+**Merge authority.** Show the entry-level snapshot diff before
+merging, especially when the capture includes recent/unknown Sheet
+edits. A one-off "merge it" is not standing permission — merge only
+after the user approves the preview/diff or explicitly tells you to
+ship (see Publishing below).
 
 ## Publishing via GitHub + Cloudflare Pages (when .git is present)
 
