@@ -1,4 +1,4 @@
-# 🎮 Game Library — your games, your spreadsheet, your site
+# 🎮 Game Library Kit — a DIY kit for your own agent-maintained game collection
 
 ![Game Library with cover art](docs/screenshots/library-desktop.jpg)
 
@@ -6,6 +6,10 @@
 Sheet you already know how to edit, a git repo that remembers every
 change, and a fast static site anyone can browse. No account silo, no
 ads, no trackers, no rating algorithm but your own.
+
+**What's in the kit:** the Sheet layout, the site, the agent contract
+([AGENT.md](./AGENT.md)), the tools, and the hosting guide. No coding
+required — the agent does the building, you do the deciding.
 
 > **Live public (read-only) demo:**
 > [game-library-4xt.pages.dev](https://game-library-4xt.pages.dev) —
