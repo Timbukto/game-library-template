@@ -2,7 +2,7 @@
 // dist-private/ and never into the public build. Defines
 // window.__glSync, which app.js (mode "sync") calls after an optimistic
 // edit. The Worker (private/functions/api/changes.js) does the AGENT.md title
-// check against the Sheet, writes Tier (col D) / Status (col F) only on
+// check against the Sheet, writes Tier (col D) / Status (col E) only on
 // an exact expectedTitle match, reads the cell back, and returns
 // per-change results plus a refreshed snapshot.
 //
