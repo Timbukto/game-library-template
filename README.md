@@ -21,6 +21,26 @@ site picks it up with no code change.
 
 ![Library list](docs/screenshots/library-list.jpg)
 
+## Agent-assisted — in creation and in use
+
+This library was **built with AI agents** (Muse Ember wrote it,
+Muse Spark reviewed it), and it's **meant to be run with one**: an
+agent maintains the data under a written contract
+([AGENT.md](./AGENT.md)) — snapshot refreshes, write-backs, dedupe —
+while everyday use needs no agent at all.
+
+- **Everyday edits cost zero agent tokens.** On the private site a
+  tap posts one tiny diff to the Worker, which title-checks, writes,
+  and reads back the Sheet cell server-side.
+- **Publishing is diff-shaped, not dump-shaped.** A snapshot refresh
+  is a git commit to `data/games.json` — one status change is
+  typically a ~3-line diff, preview-verified before merge.
+- **Safety is mechanical.** Write-backs verify platform + row +
+  expected title before touching a cell; refreshes validate counts,
+  enums, and duplicate keys.
+
+The token-light rules and the full contract live in AGENT.md.
+
 ## Why this way?
 
 - **You own the data.** The Sheet is the source of truth and exports
@@ -47,72 +67,35 @@ site picks it up with no code change.
 > snapshot). This template ships with blank config and a 6-game
 > example dataset — none of the demo library's data or accounts.
 
-## Built to be agent-assisted — and token-light
-
-This library is **meant to be operated with an AI agent**, and the
-architecture is shaped around that: the agent is a maintainer with a
-written contract ([AGENT.md](./AGENT.md)), not a black box. Routine
-life needs no agent at all, and when one *is* involved, the data
-never has to slosh through its context window:
-
-- **Everyday edits cost zero agent tokens.** On the private site a
-  tap posts one tiny diff entry to the Worker, which title-checks,
-  writes, and reads back the Sheet cell server-side.
-- **Publishing is diff-shaped, not dump-shaped.** A snapshot refresh
-  is a git commit to `data/games.json` — typically a few lines (one
-  status change = a 3-line diff, preview-verified before merge).
-  Agents are instructed to capture fresh snapshots via the Worker's
-  own response and work from counts/diffs, never by loading the whole
-  library (or every Sheet tab) into context — see AGENT.md,
-  "Token-efficient operation."
-- **Safety is mechanical.** Write-backs verify platform + row +
-  expected title before touching a cell; refreshes validate counts,
-  enums, and duplicate keys; production changes land via preview
-  branches. Swap in a different agent — or a human with the same
-  docs — with no archaeology.
-- **Export-changes is the fallback, not the workflow.** If sync is
-  unreachable, browser edits persist locally and export as the same
-  diff JSON. One diff shape everywhere.
-
-Own the data, let an agent maintain it cheaply, and nobody's context
-window has to hold a thousand games to change one status dot.
-
 ## How it works
 
-```
-Google Sheet (source of truth)
-   │  your agent reads the tabs (e.g. a google_sheets connector)
-   ▼
-tools/csv-to-json.mjs ──► data/games.json (snapshot: meta + games[])
-   │
-   ▼
-This static site (any free static host) ◄── kids/family browse, search,
-   │                                        mark statuses/tiers locally
-   │  "Export changes" downloads game-library-changes-YYYY-MM-DD.json
-   ▼
-Give that file to your agent ──► agent verifies each row's title, writes
-                            Tier (col D) / Status (col F) back to the
-                            Sheet, then regenerates data/games.json
-```
+Google Sheet (source of truth) → `tools/csv-to-json.mjs` →
+`data/games.json` (snapshot) → static site on any free host. Edits
+made on the site flow back two ways: on the private build a tap saves
+straight to the Sheet through a Pages Function; otherwise the site
+exports one small JSON diff for your agent to apply. The same repo
+can build a **public read-only** copy and a **private editable** copy
+behind Cloudflare Access — see [SETUP.md](./SETUP.md) Part 4.
 
-That diagram is the **local/export flow** (single static deployment).
-Edits made in the browser are stored in that browser's localStorage and
-clearly badged as "pending" until exported and applied by the agent.
+## Build your Sheet
 
-**Two deployments (optional, Cloudflare):** the same repo builds a
-**public read-only** copy (`tools/build-variant.mjs --variant public`:
-no edit UI, no write API, Notes stripped from its snapshot) and a
-**private editable** copy (`--variant private`) behind Cloudflare
-Zero Trust Access for one allowlisted editor. In the private build a
-tap saves straight to the Sheet through a Pages Function
-(`private/functions/api/changes.js`, copied to `functions/` in the
-private output only — never repo-root `functions/`, which Pages would
-attach to every connected project) that performs the same title-check
-write-back the agent does; Export changes remains the fallback.
-Setup — including the Google service account and Access allowlist —
-is in [SETUP.md](./SETUP.md) Part 4. The app's `editMode`
-(`public` / `local` / `sync`) selects the behaviour; plain
-repo-root/local use stays `local` exactly as before.
+1. At [sheets.google.com](https://sheets.google.com), create a blank
+   spreadsheet and name it (e.g. "Game Library").
+2. Add one tab per platform — the tab name is the platform name
+   (`Steam`, `Epic`, `Xbox`, …).
+3. In row 1 of every tab, paste this header:
+   `Title | Date Acquired | Notes | Tier | Bucket List | Status`
+4. Add games, one row each. Values the site understands:
+   - **Tier:** `Gud`, `Slop`, or blank (= Unrated).
+     `Notable` / `Legendary` also count as Gud.
+   - **Status:** `Up next`, `Playing`, `Played`, `Replay`, or blank.
+   - **Bucket List:** `Yes` on a blank-status row means Up next.
+   - **Date Acquired:** free text, e.g. `Jan 1, 2020`.
+5. Don't insert, sort, or delete rows mid-tab — row numbers are the
+   write-back addresses. Append new games at the bottom.
+
+No agent? Fill the Sheet in by hand. With one, point it at AGENT.md
+— see "First run" below.
 
 ## First run: get your real games in
 
@@ -168,10 +151,8 @@ Sheet, accounts, or branding. Before deploying your copy:
    your personal values — before sharing a copy publicly or enabling
    the template toggle, overwrite it with `config.example.js` in that
    shared snapshot.
-2. **Your Sheet** — one tab per platform (tab name = platform name),
-   header row `Title | Date Acquired | Notes | Tier | Bucket List |
-   Status`. Column meanings are documented in [AGENT.md](./AGENT.md).
-   Any platform works; new tabs need no code changes.
+2. **Your Sheet** — see "Build your Sheet" above. Any platform works;
+   new tabs need no code changes.
 3. **Generate your snapshot** — "First run" above (agent or CSVs).
 4. **Host it** — next section / [SETUP.md](./SETUP.md).
 
@@ -189,18 +170,9 @@ follow [SETUP.md](./SETUP.md) — ~10 minutes, in this order: put this
 folder in a GitHub repo, then connect Cloudflare Pages to it
 (framework preset None, no build command, output directory `/`).
 Every push to `main` auto-deploys; branch pushes get preview URLs.
-Host-specific files are already in place: `_headers` (fresh
-`games.json`, no stale cache), `wrangler.public.toml` /
-`wrangler.private.toml` (per-variant CLI deploys), `.nojekyll`.
-There is deliberately no root `wrangler.toml`: in git-connected
-Pages builds its mere presence locks the per-project dashboard
-output directory, breaking the public/private variant deploys.
-
-No build command, no environment variables. Publish directory = this
-folder's contents.
 
 - **Netlify Drop (fastest):** go to app.netlify.com/drop and drag this
-  whole `game-library-standalone` folder onto the page. Done.
+  whole folder onto the page. Done.
 - **Cloudflare Pages:** dash.cloudflare.com → Workers & Pages → Create →
   Pages → Upload assets → zip this folder → Deploy. (Or connect a Git
   repo: framework preset "None", build command empty, output directory
@@ -261,8 +233,7 @@ AGENT.md for the write-back protocol.
 
 Add the tab to the Sheet, export it as `<Tab Name>.csv`, re-run the
 converter. The app discovers platforms from the data — no code changes,
-no enum edits, no migration. (For contrast, the Hatch version needed
-edits in about a dozen places per platform.)
+no enum edits, no migration.
 
 ## Files
 
@@ -285,15 +256,3 @@ edits in about a dozen places per platform.)
 | `wrangler.public.toml` / `wrangler.private.toml` | Per-deployment Pages configs |
 | `tools/testdata/` | Tiny CSV fixtures covering normalization edge cases |
 | `AGENT.md` | The contract for your Muse agent |
-
-## Carried over from the Hatch version, fixed along the way
-
-Same views (Library / Playing & Up Next / Gud / Unrated / Slop folder),
-dot menu with status + Gud/Slop marking, marquee titles, sort modes, and
-Sheets normalization (Notable/Legendary → Gud, Demo → Unrated, legacy
-Bucket List → Up next). Fixes vs. the original: honest per-view counts
-(queue badge and "Showing X of Y" now match what's on screen), search
-in the Library surfaces a "show Slop matches" shortcut instead of a dead
-end, platform list is data-driven, first paint renders 200 rows with
-"Show more" instead of all ~1,000, and one shared ResizeObserver replaces
-~1,000 per-row window listeners.
