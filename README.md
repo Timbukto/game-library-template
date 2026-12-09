@@ -254,6 +254,77 @@ each title when the file exists and a blank placeholder otherwise.
 Lookups use the first search match, so check obscure titles and fix any
 wrong entry by hand. Images are hotlinked from SteamGridDB's CDN.
 
+### No laptop? Set up automatic covers from your phone
+
+The whole covers automation can be set up from a phone browser — no
+laptop, no local tools. The workflow runs on GitHub Actions whenever
+`data/games.json` changes, and you can also run it by hand.
+
+1. **Get a free SteamGridDB key** on your phone at
+   [steamgriddb.com](https://www.steamgriddb.com/profile/preferences/api)
+   (Profile → Preferences → API).
+2. **Add it as a repo secret.** In your repo: Settings → Secrets and
+   variables → Actions → New repository secret. Name: `SGDB_API_KEY`.
+   Value: the key from step 1.
+3. **Add the workflow file.** In your repo: Add file → Create new file.
+   Name it `.github/workflows/covers.yml` and paste this in:
+
+   ```yaml
+   name: Covers
+
+   on:
+     push:
+       paths:
+         - data/games.json
+     workflow_dispatch:
+
+   permissions:
+     contents: write
+
+   concurrency:
+     group: covers
+     cancel-in-progress: false
+
+   jobs:
+     fetch:
+       runs-on: ubuntu-latest
+       steps:
+         - uses: actions/checkout@v4
+         - uses: actions/setup-node@v4
+           with:
+             node-version: 20
+         - name: Test cover fetcher
+           run: node --test tools/fetch-covers.test.mjs
+         - name: Check for API key
+           env:
+             SGDB_API_KEY: ${{ secrets.SGDB_API_KEY }}
+           run: |
+             if [ -z "$SGDB_API_KEY" ]; then
+               echo "SGDB_API_KEY secret is not set. Add it under Settings > Secrets and variables > Actions."
+               exit 1
+             fi
+         - name: Fetch missing covers
+           env:
+             SGDB_API_KEY: ${{ secrets.SGDB_API_KEY }}
+           run: npm run covers
+         - name: Commit covers.json
+           run: |
+             git config user.name "github-actions[bot]"
+             git config user.email "github-actions[bot]@users.noreply.github.com"
+             git add data/covers.json
+             git diff --cached --quiet || git commit -m "covers: fetch missing covers from SteamGridDB"
+             git push
+   ```
+
+4. **Run it.** Actions → Covers → Run workflow (branch: main). The run
+   checks the secret is set, runs the cover-fetcher tests, fetches
+   covers for titles missing one, and commits `data/covers.json` back.
+   If nothing is missing, it commits nothing. If the "Check for API
+   key" step fails, the secret isn't set — redo step 2.
+
+The workflow only looks up titles without a cover, so later runs are
+cheap.
+
 **Steam library import.** Get a Steam Web API key at
 [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey)
 and set your profile's *Game details* privacy to Public, then:
