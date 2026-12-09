@@ -23,8 +23,7 @@ site picks it up with no code change.
 
 ## Agent-assisted — in creation and in use
 
-This library was **built with AI agents** (Muse Ember wrote it,
-Muse Spark reviewed it), and it's **meant to be run with one**: an
+This library was **built with AI agents**, and it's **meant to be run with one**: an
 agent maintains the data under a written contract
 ([AGENT.md](./AGENT.md)) — snapshot refreshes, write-backs, dedupe —
 while everyday use needs no agent at all.
@@ -367,3 +366,5 @@ stays blank.
 | `wrangler.public.toml` / `wrangler.private.toml` | Per-deployment Pages configs |
 | `tools/testdata/` | Tiny CSV fixtures covering normalization edge cases |
 | `AGENT.md` | The contract for your Muse agent |
+
+Built with AI agents: Muse Ember wrote the code, Muse Spark reviewed it.
