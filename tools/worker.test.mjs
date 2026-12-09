@@ -39,7 +39,7 @@ function makeMockFetch() {
     "'Steam'!A2": "Hades",
     "'Steam'!D2": "",
     "'Steam'!A3": "Some Other Game",
-    "'Steam'!F3": "",
+    "'Steam'!E3": "",
   };
   const puts = [];
   const fetchImpl = async (url, init = {}) => {
@@ -58,13 +58,13 @@ function makeMockFetch() {
         puts.push({ range: raw, value: body.values[0][0] });
         return Response.json({ updatedCells: 1 });
       }
-      if (raw.endsWith("!A1:F5000")) {
+      if (raw.endsWith("!A1:E5000")) {
         // Tab grid for snapshot refresh: header + the two Steam rows.
         return Response.json({
           values: [
-            ["Title", "Date Acquired", "Notes", "Tier", "Bucket List", "Status"],
-            ["Hades", "", "", grid["'Steam'!D2"], "", ""],
-            ["Some Other Game", "", "", "", "", grid["'Steam'!F3"]],
+            ["Title", "Date Acquired", "Notes", "Tier", "Status"],
+            ["Hades", "", "", grid["'Steam'!D2"], ""],
+            ["Some Other Game", "", "", "", grid["'Steam'!E3"]],
           ],
         });
       }
@@ -141,17 +141,17 @@ test("wrong email (not allowlisted): 403", async () => {
   assert.equal(puts.length, 0);
 });
 
-test("clearing a status writes empty string to col F", async () => {
+test("clearing a status writes empty string to col E", async () => {
   const { fetchImpl, grid } = makeMockFetch();
-  grid["'Steam'!F3"] = "Playing";
+  grid["'Steam'!E3"] = "Playing";
   const resp = await handleChanges(
-    req({ changes: [{ platform: "Steam", sheetRow: 3, field: "status", column: "F", value: "None", expectedTitle: "Some Other Game" }] }),
+    req({ changes: [{ platform: "Steam", sheetRow: 3, field: "status", column: "E", value: "None", expectedTitle: "Some Other Game" }] }),
     makeEnv(), fetchImpl,
   );
   const body = await resp.json();
   assert.equal(body.results[0].status, "ok");
   assert.equal(body.results[0].value, ""); // None -> cleared cell
-  assert.equal(grid["'Steam'!F3"], "");
+  assert.equal(grid["'Steam'!E3"], "");
 });
 
 test("invalid inputs are refused per-change without writing", async () => {
