@@ -1,0 +1,13 @@
+{
+  "name": "game-library-standalone",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Portable, zero-dependency Game Library web app with agent tools. No build step: host the folder as-is on any free static host.",
+  "scripts": {
+    "start": "npx --yes serve .",
+    "example": "node tools/csv-to-json.mjs --input-dir tools/testdata --out data/games.example.json"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

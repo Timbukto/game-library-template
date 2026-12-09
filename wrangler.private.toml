@@ -1,0 +1,15 @@
+# Private (editable) Cloudflare Pages project: game-library-private
+# Build: node tools/build-variant.mjs --variant private --out dist-private
+# Output: dist-private (includes functions/api/changes.js, copied by
+# the build tool from private/functions/ — the only write path; never
+# put a repo-root functions/ in this repo, Pages would attach it to
+# the public project too). This project MUST sit behind Zero Trust
+# Access allowing your editor email only (see SETUP.md).
+#
+# Required Pages env vars / secrets on THIS project only (never in git):
+#   GOOGLE_SERVICE_ACCOUNT_JSON (secret) — Sheet editor service account
+#   SPREADSHEET_ID, ALLOWED_EMAIL=you@example.com, ALLOWED_PLATFORMS
+#   CF_ACCESS_AUD, CF_ACCESS_TEAM_DOMAIN
+name = "game-library-private"
+compatibility_date = "2025-01-01"
+pages_build_output_dir = "dist-private"

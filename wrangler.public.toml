@@ -1,0 +1,8 @@
+# Public (read-only) Cloudflare Pages project: game-library
+# Build: node tools/build-variant.mjs --variant public --out dist-public
+# Output: dist-public (no functions/, no sync client — see the tool).
+# Git-connected dashboard deploys use the dashboard build settings in
+# SETUP.md; this file is for Wrangler CLI deploys of the same variant.
+name = "game-library"
+compatibility_date = "2025-01-01"
+pages_build_output_dir = "dist-public"

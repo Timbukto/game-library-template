@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Game Library</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="./config.js"></script>
+  </head>
+  <body>
+    <main class="wrap">
+      <header>
+        <p class="kicker">A game collection, cataloged with AI</p>
+        <h1><span id="libraryTitle">Game Library</span><span id="libraryHandleWrap" hidden> — <span class="handle" id="libraryHandle"></span></span></h1>
+        <p class="subline" id="subline">Your games across every platform, synced from your Google Sheet.</p>
+        <div class="chiprow" aria-label="Library overview">
+          <span id="statsChips" style="display: contents"></span>
+          <span class="stat-chip" id="syncLabel">Loading…</span>
+          <button type="button" class="action-chip" id="refreshBtn" aria-label="Reload library data">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36" /><path d="M21 3v6h-6" /></svg>
+            Reload data
+          </button>
+          <button type="button" class="action-chip" id="exportBtn" aria-label="Export local changes for Muse">
+            Export changes <span class="badge" id="exportCount" hidden>0</span>
+          </button>
+          <button type="button" class="action-chip" id="importBtn" aria-label="Import a refreshed games.json">Import data</button>
+          <input type="file" id="importFile" accept=".json,application/json" hidden />
+          <a class="action-chip link" id="sheetLink" href="#" target="_blank" rel="noreferrer" hidden>Open the Sheet</a>
+        </div>
+        <p class="notice" id="notice" role="alert" hidden></p>
+        <div id="legendTop"></div>
+      </header>
+
+      <nav class="viewtabs" id="viewTabs" aria-label="Library views"></nav>
+
+      <section class="shelf" id="shelfSection" aria-label="Playing and up next" hidden>
+        <div class="shelf-head">
+          <h2>Playing &amp; Up Next</h2>
+          <button type="button" id="shelfSeeAll">See all</button>
+        </div>
+        <ul class="gamelist" id="shelfList"></ul>
+      </section>
+
+      <section class="controls" aria-label="Search and filters">
+        <div class="controls-row">
+          <div class="searchbox">
+            <label class="sr-only" for="searchInput">Search games</label>
+            <input id="searchInput" type="search" placeholder="Search your library — own it already?" autocomplete="off" />
+            <button type="button" class="search-clear" id="searchClear" aria-label="Clear search" hidden>×</button>
+          </div>
+          <label class="sr-only" for="sortSelect">Sort games</label>
+          <select id="sortSelect" class="sortselect">
+            <option value="az">Title A–Z</option>
+            <option value="new">Newest acquired</option>
+            <option value="old">Oldest acquired</option>
+          </select>
+        </div>
+        <div class="platformrow" id="platformChips" role="group" aria-label="Filter by platform">
+          <span class="rowlabel" aria-hidden="true">Platform</span>
+        </div>
+      </section>
+
+      <section aria-label="Games">
+        <div class="countline">
+          <span id="countLeft">Loading your library…</span>
+          <span id="countRight"></span>
+        </div>
+        <div id="listContainer"></div>
+      </section>
+
+      <footer>
+        <div id="legendFoot"></div>
+        <p id="footerHelp">
+          Tap a game&rsquo;s dot to open its menu: pick a status — or No status to clear it — or mark it Gud to keep it,
+          or Slop to file it as Slop. Changes made here are saved in this browser and exported above for
+          your agent to write back to the Google Sheet. A long title stays on one line — tap it to scroll and read the
+          full name. Ask your agent to refresh the snapshot whenever the Sheet changes.
+        </p>
+      </footer>
+    </main>
+    <script src="./app.js" defer></script>
+  </body>
+</html>
