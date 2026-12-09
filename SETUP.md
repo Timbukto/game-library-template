@@ -154,7 +154,7 @@ remains, per the owner's Dec 8 decision).
 ### Step F — Verify (acceptance checklist)
 
 1. Phone (signed in as you@example.com): change a tier → row shows
-   saving → saved; open the Sheet and confirm that cell (col D/F at
+   saving → saved; open the Sheet and confirm that cell (col D/E at
    that row) holds the value; reload on laptop → same value.
 2. Title-mismatch: rename that game's title in the Sheet, then try
    the stale edit from an already-open private tab → refused with a
