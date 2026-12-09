@@ -18,13 +18,13 @@ mechanics to your own tools, keep the data rules.)
   exactly): examples include Steam, Epic, Xbox, Switch, PC DRM-Free,
   Wii U, Mobile, 3DS — and any future tabs. Discover tabs from the
   workbook; do not assume this list is complete or that all exist.
-- Every game tab header (row 1): `Title | Date Acquired | Notes | Tier | Bucket List | Status`
-  (columns A–F). A "Cover" tab may exist; ignore it.
+- Every game tab header (row 1): `Title | Date Acquired | Notes | Tier | Status`
+  (columns A–E). A "Cover" tab may exist; ignore it.
 
 ## Refreshing the snapshot (Sheet → data/games.json)
 
 1. Read every game tab via the google_sheets connector, range
-   `A1:F<last row>` (use a generous upper bound such as 5000; determine
+   `A1:E<last row>` (use a generous upper bound such as 5000; determine
    the real last row per tab — do not truncate a tab silently).
 2. Export each tab as a CSV file named exactly `<Tab Name>.csv` into a
    scratch folder, preserving quotes (titles/notes may contain commas).
@@ -89,8 +89,7 @@ mechanics to your own tools, keep the data rules.)
 - Tier: `Gud`, `Notable`, or `Legendary` → `Gud`; `Slop` → `Slop`;
   anything else (blank, `Demo`, garbage) → `Unrated`.
 - Status: exact `Up next | Playing | Played | Replay` passes through;
-  blank Status with legacy Bucket List (col E) ∈ `Yes | TRUE | true |
-  x | X` → `Up next`; otherwise `None`.
+  anything else (blank, garbage) → `None`.
 - Title/date/notes: trimmed strings, `""` when blank.
 - Skip rows with empty Title. Never invent rows, titles, or dates.
 - Dedupe key is `(platform, sheetRow)` — if you somehow produce two
@@ -108,7 +107,7 @@ For **each** change, in order:
 1. Read cell A of that row on that tab (e.g. range
    `'PC DRM-Free'!A12` — quote tab names containing spaces).
 2. **Only if column A exactly equals `expectedTitle`**, write the
-   `value` to the target cell (Tier = column D, Status = column F;
+   `value` to the target cell (Tier = column D, Status = column E;
    `""` clears the cell). If the title doesn't match, the Sheet rows
    have moved: **stop, do not guess a nearby row, and report the
    mismatch to the user.** A wrong-cell write corrupts another game's
@@ -153,7 +152,7 @@ contract above **exactly**, per change: authenticate the Access
 identity (header email must match `ALLOWED_EMAIL`, default
 `you@example.com`; RS256 JWT verified when `CF_ACCESS_AUD` +
 `CF_ACCESS_TEAM_DOMAIN` are set) → read column A → write col D (tier)
-or F (status) **only if it exactly equals `expectedTitle`** → read the
+or E (status) **only if it exactly equals `expectedTitle`** → read the
 target cell back → return per-change `ok` / `title-mismatch` /
 `invalid` / `error`. On mismatch it writes nothing for that change.
 Then, if any change succeeded, it re-reads all tabs and returns a
@@ -200,7 +199,7 @@ exports from browsers should be regenerated.
 
 ## Adding a new platform
 
-Add the tab to the Sheet with the standard A–F header, catalog games
+Add the tab to the Sheet with the standard A–E header, catalog games
 into it, refresh the snapshot. The web app derives platforms from the
 data — no code changes anywhere. Just report the new platform and its
 count to the user.
@@ -268,8 +267,7 @@ If this folder lives in a GitHub repo deployed by Cloudflare Pages
 - `notes` are stored and searchable by you via the CLI JSON, but the
   web UI doesn't display them (deliberate; low priority).
 - There are no tests in CI; `tools/testdata/*.csv` exercises the
-  converter's edge cases (Notable/Legendary/Demo tiers, legacy bucket
-  flag, quoted commas). Re-run:
+  converter's edge cases (Notable/Legendary/Demo tiers, quoted commas). Re-run:
 
   ```
   node tools/csv-to-json.mjs --input-dir tools/testdata --out data/games.example.json
