@@ -10,11 +10,10 @@
 // Adding a new platform tab = drop in one more CSV file. No code changes.
 //
 // Expected columns (header row 1, case-insensitive):
-//   Title | Date Acquired | Notes | Tier | Bucket List | Status
-// Bucket List and Status are optional; missing columns default sensibly.
+//   Title | Date Acquired | Notes | Tier | Status
+// Status is optional; a missing column defaults sensibly.
 // Normalization mirrors the Hatch app: Notable/Legendary -> Gud,
-// anything not Gud/Slop -> Unrated; legacy Bucket List "Yes" with blank
-// Status -> "Up next".
+// anything not Gud/Slop -> Unrated.
 
 import { readdir, readFile, writeFile, mkdir } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
@@ -29,11 +28,9 @@ export function normalizeTier(raw) {
   return "Unrated";
 }
 
-export function normalizeStatus(rawStatus, rawBucket) {
+export function normalizeStatus(rawStatus) {
   const s = String(rawStatus ?? "").trim();
   if (s === "Up next" || s === "Playing" || s === "Played" || s === "Replay") return s;
-  const b = String(rawBucket ?? "").trim();
-  if (b === "Yes" || b === "TRUE" || b === "true" || b === "x" || b === "X") return "Up next";
   return "None";
 }
 
@@ -77,7 +74,6 @@ export function csvToGames(csvText, platform) {
   const iDate = col("date acquired");
   const iNotes = col("notes");
   const iTier = col("tier");
-  const iBucket = col("bucket list");
   const iStatus = col("status");
   const cell = (r, i) => (i === -1 ? "" : String(r[i] ?? "").trim());
 
@@ -92,7 +88,7 @@ export function csvToGames(csvText, platform) {
       dateAcquired: cell(rows[r], iDate),
       notes: cell(rows[r], iNotes),
       tier: normalizeTier(cell(rows[r], iTier)),
-      status: normalizeStatus(cell(rows[r], iStatus), cell(rows[r], iBucket)),
+      status: normalizeStatus(cell(rows[r], iStatus)),
     });
   }
   return games;
