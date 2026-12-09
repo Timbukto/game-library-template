@@ -743,8 +743,12 @@
   // the Worker (private sync client) to title-check + write + read back.
   //   ok              -> confirmed Sheet value (adopt Worker snapshot when
   //                      returned); overlay entry for it is dropped.
-  //   title-mismatch / invalid -> server refused: revert the optimistic
-  //                      edit, show the reason. Nothing was written.
+  //   title-mismatch / invalid / error -> server refused or failed:
+  //                      nothing was written. The overlay entry is KEPT
+  //                      pending (marked "not saved") so the edit is never
+  //                      silently lost — the user can Reload + Retry,
+  //                      Export it for their agent (the manual write-back
+  //                      re-checks the title), or Discard it explicitly.
   //   unreachable/500 -> edit kept browser-local as a pending fallback,
   //                      marked "not saved"; Export changes still works.
   async function syncChange(base, change) {
@@ -801,24 +805,25 @@
       }, 4000);
       return;
     }
-    // Refused (title-mismatch / invalid / error): revert optimistic edit.
-    if (overlay[key]) {
-      delete overlay[key][change.field];
-      if (Object.keys(overlay[key]).length === 0) delete overlay[key];
-    }
-    saveOverlay(overlay);
+    // Refused/failed (title-mismatch / invalid / error): nothing was
+    // written. KEEP the overlay entry pending — never silently drop the
+    // user's edit. It stays applied on screen, marked "not saved", until
+    // a later Retry succeeds, the user Discards it (with confirmation),
+    // or an agent applies it via Export (whose manual write-back
+    // re-checks the expected title before writing anything).
     state.games = applyOverlay(state.snapshotGames);
     syncState[key] = "failed";
     renderAll();
-    setNotice("Not saved — " + (result.message || result.status) + " The edit was reverted; nothing was written to the Sheet.", false);
+    setNotice("Not saved — " + (result.message || result.status) + " Nothing was written to the Sheet. Your edit stays pending in this browser if it differs from the snapshot — reload data and check the row, then Retry pending, Discard pending, or Export changes for your agent.", false);
   }
 
   // Replay every pending overlay entry (browser-local edits the Worker
   // POST threw on, so syncChange kept them) once, sequentially, through
   // the same syncChange path a fresh tap uses — Worker title-check,
   // write, read-back, snapshot adoption included. Entries whose POST
-  // throws again stay pending; refused entries are reverted by
-  // syncChange. Triggers: after load (adoptDoc has just pruned entries
+  // throws again — or that the Worker refuses (title-mismatch etc.) —
+  // stay pending for Export/Discard; syncChange never drops them.
+  // Triggers: after load (adoptDoc has just pruned entries
   // the Sheet already holds), manual Reload, Import, the Retry button,
   // and reconnect ('online'). Concurrent calls coalesce onto the
   // in-flight pass. Sync mode only: local mode has no save service —
@@ -869,6 +874,11 @@
     }
     if (syncCounts().saving > 0 || retryPromise) {
       setNotice("Wait for the in-flight save to finish, then discard pending changes.", false);
+      return;
+    }
+    if (!window.confirm("Discard " + count + " pending local change" + (count === 1 ? "" : "s") +
+      "?\n\nThey will NOT be written to the Google Sheet, and the affected rows will revert to the snapshot values.")) {
+      setNotice("Discard cancelled — pending changes kept.", true);
       return;
     }
     overlay = {};
