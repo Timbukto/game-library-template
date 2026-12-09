@@ -17,7 +17,7 @@
 //   status: "ok" | "title-mismatch" | "invalid" | "error"
 //
 // Safety contract (AGENT.md — preserve exactly): for each change, read
-// column A at that row first; write Tier (col D) or Status (col F) ONLY if
+// column A at that row first; write Tier (col D) or Status (col E) ONLY if
 // column A exactly equals expectedTitle; on mismatch write nothing for that
 // change and report it. After writing, read the target cell back and confirm.
 // Touch no other cells.
@@ -61,7 +61,7 @@ const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 const FIELD_RULES = {
   tier: { column: "D", values: ["", "Gud", "Slop"], aliases: { Unrated: "" } },
   status: {
-    column: "F",
+    column: "E",
     values: ["", "Up next", "Playing", "Played", "Replay"],
     aliases: { None: "" },
   },
@@ -295,11 +295,9 @@ function normalizeTier(raw) {
   if (v === "Slop") return "Slop";
   return "Unrated";
 }
-function normalizeStatus(rawStatus, rawBucket) {
+function normalizeStatus(rawStatus) {
   const s = String(rawStatus ?? "").trim();
   if (["Up next", "Playing", "Played", "Replay"].includes(s)) return s;
-  const b = String(rawBucket ?? "").trim();
-  if (["Yes", "TRUE", "true", "x", "X"].includes(b)) return "Up next";
   return "None";
 }
 
@@ -308,7 +306,7 @@ async function refreshSnapshot(env, token, fetchImpl) {
   const platforms = {};
   for (const platform of allowedPlatforms(env)) {
     const rows = await sheetGetGrid(
-      env, token, quoteSheetName(platform) + "!A1:F5000", fetchImpl,
+      env, token, quoteSheetName(platform) + "!A1:E5000", fetchImpl,
     );
     let count = 0;
     for (let r = 1; r < rows.length; r++) {
@@ -322,7 +320,7 @@ async function refreshSnapshot(env, token, fetchImpl) {
         dateAcquired: String(row[1] ?? "").trim(),
         notes: String(row[2] ?? "").trim(),
         tier: normalizeTier(row[3]),
-        status: normalizeStatus(row[5], row[4]),
+        status: normalizeStatus(row[4]),
       });
       count++;
     }
