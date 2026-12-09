@@ -19,7 +19,7 @@ Track what you own with your own vocabulary — tiers
 five-star scale. Platforms are just Sheet tabs: add a tab, and the
 site picks it up with no code change.
 
-![Library list with cover art](docs/screenshots/library-list.jpg)
+<img src="docs/screenshots/library-mobile-dark.jpg" alt="Library on mobile (dark mode) with cover art" width="420">
 
 ## Agent-assisted — in creation and in use
 
