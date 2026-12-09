@@ -225,6 +225,33 @@ pending browser-local changes (they're keyed by platform + row). If
 rows must move, refresh the snapshot afterwards and warn that pending
 exports from browsers should be regenerated.
 
+## Optional cover art and Steam import
+
+Added Dec 2026. Two optional, zero-dependency tools; neither runs
+unless invoked. API keys come from env vars only (`SGDB_API_KEY`,
+`STEAM_API_KEY`, `STEAM_ID`) — never commit a key or `.env*`:
+
+- **Covers** (`npm run covers`, `tools/fetch-covers.mjs`): caches
+  SteamGridDB thumbnail URLs in `data/covers.json`, keyed by normalized
+  title (`--retry-missing` re-tries `null` misses). `app.js` renders a
+  small cover or a blank placeholder; `tools/build-variant.mjs` copies
+  the file into both variants **when present** and ignores it when
+  absent. An absent file is not an error: the site logs one console
+  warning naming the HTTP status and the remedy — do not treat that
+  warning alone as a site failure. First search match wins, so
+  spot-check obscure titles and fix wrong entries in `covers.json`
+  by hand.
+- **Steam import** (`npm run steam -- --dry-run` first, then
+  `npm run steam`; `tools/import-steam.mjs`): append-only merge of
+  owned Steam games into `data/games.json` (existing tier/status/
+  notes/`sheetRow` untouched), and writes gitignored
+  `sheet-csv/Steam.csv` aligned to `sheetRow` for import into the
+  Sheet. The Sheet stays the source of truth: after a real import,
+  import that CSV into the Steam tab, then refresh/validate the
+  snapshot per the procedure above before claiming the library is
+  updated. Steam also lists playtest/test-server apps — delete
+  unwanted rows in the Sheet, not by editing `games.json` alone.
+
 ## Adding a new platform
 
 Add the tab to the Sheet with the standard A–E header, catalog games
@@ -376,7 +403,8 @@ If this folder lives in a GitHub repo deployed by Cloudflare Pages
 - `notes` are stripped from the public build/snapshot, displayed on
   the private build only, and searchable by you via the CLI JSON.
 - Tests run locally (and in GitHub Actions, `.github/workflows/test.yml`):
-  `node --test tools/worker.test.mjs tools/app-pending.test.mjs tools/build-variant.test.mjs`.
+  `node --test tools/worker.test.mjs tools/app-pending.test.mjs tools/build-variant.test.mjs tools/fetch-covers.test.mjs tools/import-steam.test.mjs`
+  (the last two cover `tools/fetch-covers.mjs` and `tools/import-steam.mjs`).
   `tools/testdata/*.csv` exercises the converter's edge cases
   (Notable/Legendary/Demo tiers, quoted commas). Re-run:
 
