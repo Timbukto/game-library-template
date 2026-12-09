@@ -1,0 +1,70 @@
+{
+  "meta": {
+    "source": "example",
+    "spreadsheetId": "",
+    "sheetUrl": "",
+    "generatedAt": "2026-11-27T00:00:00.000Z",
+    "platforms": {
+      "Steam": 3,
+      "Xbox": 2,
+      "PC DRM-Free": 1
+    },
+    "total": 6
+  },
+  "games": [
+    {
+      "platform": "Steam",
+      "sheetRow": 2,
+      "title": "Hades",
+      "dateAcquired": "Jan 1, 2020",
+      "notes": "Example note",
+      "tier": "Gud",
+      "status": "Up next"
+    },
+    {
+      "platform": "Steam",
+      "sheetRow": 3,
+      "title": "Demo Game, With Comma",
+      "dateAcquired": "Dec 26, 2021",
+      "notes": "",
+      "tier": "Unrated",
+      "status": "None"
+    },
+    {
+      "platform": "Steam",
+      "sheetRow": 4,
+      "title": "Slop Title",
+      "dateAcquired": "",
+      "notes": "",
+      "tier": "Slop",
+      "status": "None"
+    },
+    {
+      "platform": "Xbox",
+      "sheetRow": 2,
+      "title": "Minecraft Preview",
+      "dateAcquired": "",
+      "notes": "",
+      "tier": "Unrated",
+      "status": "None"
+    },
+    {
+      "platform": "Xbox",
+      "sheetRow": 3,
+      "title": "Forza Horizon 5",
+      "dateAcquired": "Nov 9, 2021",
+      "notes": "",
+      "tier": "Gud",
+      "status": "Up next"
+    },
+    {
+      "platform": "PC DRM-Free",
+      "sheetRow": 2,
+      "title": "Legendary Example",
+      "dateAcquired": "Oct 1, 2018",
+      "notes": "",
+      "tier": "Gud",
+      "status": "Replay"
+    }
+  ]
+}
