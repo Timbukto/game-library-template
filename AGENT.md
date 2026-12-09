@@ -205,6 +205,38 @@ into it, refresh the snapshot. The web app derives platforms from the
 data — no code changes anywhere. Just report the new platform and its
 count to the user.
 
+## Token-efficient operation (for agents)
+
+This library is agent-assisted *by design*, and the economics only
+work if data moves machine-to-machine with the agent reading
+summaries — never bulk data. Tokens are spent when data enters the
+agent's context, not when systems talk to each other. Follow this:
+
+- **Routine edits need no agent.** Private-site taps post one diff
+  entry each (batch ≤ 50) to the Worker, which title-checks, writes,
+  and reads back server-side. Don't re-apply them via connector.
+- **Refresh snapshots without flooding context.** Preferred path:
+  capture the fresh snapshot from an authenticated private-session
+  Worker response (any successful write returns one; use an
+  idempotent same-value change as the probe). Diff it *in the page*
+  against the currently deployed `data/games.json`, and surface only
+  counts + entry-level diffs. Validate enums, non-empty titles, and
+  `(platform, sheetRow)` uniqueness in-page. Then write the file
+  locally (canonical order: platforms alphabetical, games by
+  platform then row) — never print or read the full snapshot into
+  context. The connector/CSV procedure above remains the independent
+  audit path; run it periodically, not for every publish.
+- **Shell output discipline:** `git diff --stat` and targeted diffs
+  before full diffs; counts and grouped summaries over raw rows;
+  screenshots only when a visual check is the point.
+- **Export-changes files are small — keep them that way.** Apply
+  them per the write-back contract (already the fallback path), but
+  don't turn a routine syncable edit into an export round-trip.
+- **Commit only `data/games.json`** for refreshes (see Publishing
+  below); a one-field change should be a ~3-line diff. A huge diff
+  means ordering/formatting drift — stop and canonicalize instead
+  of committing churn.
+
 ## Publishing via GitHub + Cloudflare Pages (when .git is present)
 
 If this folder lives in a GitHub repo deployed by Cloudflare Pages

@@ -47,6 +47,36 @@ site picks it up with no code change.
 > snapshot). This template ships with blank config and a 6-game
 > example dataset — none of the demo library's data or accounts.
 
+## Built to be agent-assisted — and token-light
+
+This library is **meant to be operated with an AI agent**, and the
+architecture is shaped around that: the agent is a maintainer with a
+written contract ([AGENT.md](./AGENT.md)), not a black box. Routine
+life needs no agent at all, and when one *is* involved, the data
+never has to slosh through its context window:
+
+- **Everyday edits cost zero agent tokens.** On the private site a
+  tap posts one tiny diff entry to the Worker, which title-checks,
+  writes, and reads back the Sheet cell server-side.
+- **Publishing is diff-shaped, not dump-shaped.** A snapshot refresh
+  is a git commit to `data/games.json` — typically a few lines (one
+  status change = a 3-line diff, preview-verified before merge).
+  Agents are instructed to capture fresh snapshots via the Worker's
+  own response and work from counts/diffs, never by loading the whole
+  library (or every Sheet tab) into context — see AGENT.md,
+  "Token-efficient operation."
+- **Safety is mechanical.** Write-backs verify platform + row +
+  expected title before touching a cell; refreshes validate counts,
+  enums, and duplicate keys; production changes land via preview
+  branches. Swap in a different agent — or a human with the same
+  docs — with no archaeology.
+- **Export-changes is the fallback, not the workflow.** If sync is
+  unreachable, browser edits persist locally and export as the same
+  diff JSON. One diff shape everywhere.
+
+Own the data, let an agent maintain it cheaply, and nobody's context
+window has to hold a thousand games to change one status dot.
+
 ## How it works
 
 ```
