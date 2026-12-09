@@ -187,6 +187,28 @@
   var syncState = {};
   var syncSavedAt = null;
   var retryPromise = null; // in-flight retryPendingSync() pass, if any
+
+  // Cover thumbnails from data/covers.json (tools/fetch-covers.mjs), keyed
+  // by normalized title. Optional: a missing file just means no covers.
+  var covers = {};
+  function coverKey(title) {
+    return String(title || "").replace(/[™®©]/g, "").trim().replace(/\s+/g, " ").toLowerCase();
+  }
+  function coverUrl(g) {
+    var c = covers[coverKey(g.title)];
+    return c && typeof c.url === "string" && c.url.indexOf("https://") === 0 ? c.url : "";
+  }
+  async function loadCovers() {
+    try {
+      var resp = await fetch("./data/covers.json", { cache: "no-store" });
+      if (!resp.ok) return;
+      var doc = await resp.json();
+      covers = (doc && doc.covers) || {};
+      renderAll();
+    } catch (err) {
+      console.warn("covers.json not loaded: " + err.message);
+    }
+  }
   var syncQueue = Promise.resolve(); // serializes Worker POSTs (tap order)
   var syncQueued = 0; // POSTs enqueued but not yet finished
   function syncCounts() {
@@ -496,6 +518,9 @@
     return (
       '<li class="gamerow' + (st ? " sync-" + st : "") + '" data-game-key="' + key + '">' +
       dot +
+      (coverUrl(g)
+        ? '<img class="cover" src="' + escapeHtml(coverUrl(g)) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
+        : '<span class="cover cover-none" aria-hidden="true"></span>') +
       '<div class="titlebox"><p class="marquee' + (g.tier === "Slop" ? " dim" : "") + '" data-marquee title="' + escapeHtml(g.title) + '">' +
       '<span class="marquee-inner">' + escapeHtml(g.title) + "</span></p>" +
       // Notes are shown on the private build only (public snapshot strips them).
@@ -1405,4 +1430,5 @@
   })();
   renderAll();
   loadData().then(function () { retryPendingSync(); });
+  loadCovers();
 })();
