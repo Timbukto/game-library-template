@@ -136,12 +136,20 @@ async function main() {
       if (!STATUSES.includes(g.status)) problems.push(`${key} (${g.title}): bad status "${g.status}"`);
       if (!Number.isInteger(g.sheetRow) || g.sheetRow < 2) problems.push(`${key} (${g.title}): bad sheetRow ${g.sheetRow}`);
     }
-    // Cross-check meta.platforms when present.
+    // Cross-check meta totals/platforms when present, both directions:
+    // a platform in games but missing from meta (or a wrong total) is
+    // drift a snapshot refresh must not ship.
     if (doc.meta?.platforms) {
       const c = counts(doc.games);
       for (const [p, n] of Object.entries(doc.meta.platforms)) {
         if ((c.byPlatform[p] ?? 0) !== n) problems.push(`meta says ${p}=${n} but games have ${c.byPlatform[p] ?? 0}`);
       }
+      for (const p of Object.keys(c.byPlatform)) {
+        if (!(p in doc.meta.platforms)) problems.push(`games have platform "${p}" missing from meta.platforms`);
+      }
+    }
+    if (typeof doc.meta?.total === "number" && doc.meta.total !== doc.games.length) {
+      problems.push(`meta says total=${doc.meta.total} but games have ${doc.games.length}`);
     }
     if (problems.length) {
       console.error(problems.join("\n"));
@@ -156,8 +164,14 @@ async function main() {
     if (!query) die("search needs a query argument");
     const doc = await loadGames();
     const platform = opt("--platform");
+    // Accent/punctuation-folded matching so shopping-dedupe variants
+    // ("pokemon" for "Pokémon") hit, per AGENT.md dedupe procedure.
+    const fold = (s) =>
+      String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, " ").trim();
+    const fq = fold(query);
     const hits = doc.games.filter((g) =>
-      g.title.toLowerCase().includes(query.toLowerCase()) &&
+      (fq && fold(g.title).includes(fq)) &&
       (!platform || g.platform === platform));
     console.log(`${hits.length} match(es) for "${query}"${platform ? ` on ${platform}` : ""}:`);
     for (const g of hits) {
@@ -175,6 +189,7 @@ async function main() {
     const field = command === "set-tier" ? "tier" : "status";
     const column = field === "tier" ? "D" : "E";
     const value = field === "tier" ? canonicalTierArg(valueRaw) : canonicalStatusArg(valueRaw);
+    const previousValue = game[field]; // Sheet value at edit time (conflict guard)
     game[field] = value;
     await saveGames(doc);
 
@@ -187,8 +202,9 @@ async function main() {
       range,
       value: sheetValue,
       expectedTitle: game.title,
+      expectedValue: previousValue,
       spreadsheetId: doc.meta?.spreadsheetId ?? null,
-      note: "Verify column A at this row still holds expectedTitle before writing.",
+      note: "Verify column A at this row still holds expectedTitle, and the target cell still holds expectedValue (UI form; blank cell = Unrated/None), before writing.",
     });
     console.log(`Updated "${game.title}" (${game.platform} row ${game.sheetRow}) ${field} = ${value} in ${file}.`);
     console.log(`Pending Sheet write-back recorded in ${writebacksFile}: ${range} = ${sheetValue === "" ? "(blank)" : sheetValue}`);

@@ -112,8 +112,13 @@ For **each** change, in order:
    have moved: **stop, do not guess a nearby row, and report the
    mismatch to the user.** A wrong-cell write corrupts another game's
    tier/status.
-3. Read the target cell back and confirm it holds the value.
-4. Touch no other cells.
+3. If the change carries `expectedValue` (UI form: `Unrated`/`None`
+   mean a blank cell), also read the target cell first and **stop
+   without writing** if it no longer holds that value — the Sheet was
+   changed after the edit was made; report it instead of overwriting.
+   (The Worker enforces the same check for UI-originated changes.)
+4. Read the target cell back and confirm it holds the value.
+5. Touch no other cells.
 
 When you edit the snapshot locally with `games-cli.mjs set-tier` /
 `set-status`, it records the pending write-back for you — apply it in
@@ -135,11 +140,14 @@ build from this repo via `tools/build-variant.mjs`:
   output). Its `data/games.json` is a derived artifact with `notes`
   removed and `meta.spreadsheetId`/`meta.sheetUrl` stripped. The
   **source** snapshot in the repo keeps everything; `games-cli.mjs` and
-  the refresh flow always use the source. ("Open the Sheet" stays —
-  `sheetUrl` remains in the public generated `config.js` by Tim's
-  decision, Dec 8.)
+  the refresh flow always use the source. The public generated
+  `config.js` blanks **both** `spreadsheetId` and `sheetUrl` (verified
+  in the deployed public build), so there is no "Open the Sheet" link
+  on the public site — that link exists only on the private build.
+  (An earlier Dec 8 decision memo considered keeping it public; the
+  shipped/build behavior blanks it. Do not "restore" it publicly.)
 - **Private** (`game-library-private`): `editMode: "sync"`, behind
-  Cloudflare Zero Trust Access allowing **`you@example.com` only**.
+  Cloudflare Zero Trust Access allowing **`editor@example.com` only**.
   Same UI/filters; Notes are displayed. Edits apply optimistically,
   then post one diff entry (the exact Export shape) to the Pages
   Function at `/api/changes`.
@@ -149,12 +157,21 @@ The Worker (`private/functions/api/changes.js` — nested under
 Pages for the public project too; shipped only in the private
 build) is the web UI's only write path and follows the write-back
 contract above **exactly**, per change: authenticate the Access
-identity (header email must match `ALLOWED_EMAIL`, default
-`you@example.com`; RS256 JWT verified when `CF_ACCESS_AUD` +
-`CF_ACCESS_TEAM_DOMAIN` are set) → read column A → write col D (tier)
-or E (status) **only if it exactly equals `expectedTitle`** → read the
-target cell back → return per-change `ok` / `title-mismatch` /
-`invalid` / `error`. On mismatch it writes nothing for that change.
+identity **fail-closed** (`CF_ACCESS_AUD` + `CF_ACCESS_TEAM_DOMAIN`
+required; RS256 JWT verified — aud/exp/nbf/email — and JWT email,
+header email, and `ALLOWED_EMAIL` (default `editor@example.com`) must
+all match; header-only auth exists only behind the dev-only
+`ALLOW_HEADER_ONLY_AUTH=1` opt-in, never set it on the deployed
+project) → read column A → write col D (tier) or E (status) **only
+if it exactly equals `expectedTitle`** → when the change carries
+`expectedValue`, verify the target cell still holds that edit-time
+value (else refuse as `conflict`, writing nothing) → read the target
+cell back → return per-change `ok` / `title-mismatch` / `conflict` /
+`invalid` / `error`. On any refusal it writes nothing for that
+change. Platform tabs come from the `ALLOWED_PLATFORMS` env when set
+(SETUP.md sets it explicitly), otherwise they are discovered from
+spreadsheet metadata (minus `Cover`) with built-in defaults only as
+a last-resort fallback.
 Then, if any change succeeded, it re-reads all tabs and returns a
 fresh normalised snapshot, which the private UI adopts so it always
 shows confirmed Sheet values — never just the optimistic edit.
@@ -169,15 +186,21 @@ When Tim reports private edits, refresh promptly when public accuracy
 matters (see "Snapshot cadence" below for batching).
 
 **Fallback:** if the Worker is unreachable the private UI says so
-plainly and keeps the edit browser-local marked "not saved" (pending).
-Pending entries auto-retry on load/reconnect and via the Retry pending
-button; Discard pending drops them only after confirmation. A
-Worker-refused entry (`title-mismatch` / `invalid` / `error`) likewise
-**stays pending** — never silently reverted — for Retry, Export, or
-Discard. Export produces the identical diff shape (`buildChange` in
-`app.js` is shared by both paths) and the manual write-back above
-still applies. Never claim an edit "synced" before the Worker's
-read-back (`status: "ok"`) confirms it.
+plainly and keeps the edit browser-local marked "not saved" (pending,
+with per-field `expectedTitle`/`baseValue`/attempt metadata recorded
+at tap time). Network-failed entries auto-retry on load/reconnect;
+Worker-refused entries (`title-mismatch` / `conflict` / `invalid` /
+error) do **not** auto-retry (they would fail identically on every
+load) — they stay pending for manual Retry pending, Export, or
+Discard (confirmation required). An entry whose row title or cell
+value changed since it was made is *conflicted*: it is never replayed
+or exported, only surfaced until the user discards it or re-taps the
+field back to its snapshot value. Entries for games absent from a
+new snapshot are orphaned but **kept**, never silently deleted.
+Export produces the identical diff shape (`buildChange` in `app.js`
+is shared by both paths, including `expectedValue`) and the manual
+write-back above still applies. Never claim an edit "synced" before
+the Worker's read-back (`status: "ok"`) confirms it.
 
 **Secrets:** the Google service-account key lives ONLY as the
 Cloudflare secret `GOOGLE_SERVICE_ACCOUNT_JSON` on the private Pages
@@ -206,8 +229,11 @@ exports from browsers should be regenerated.
 
 Add the tab to the Sheet with the standard A–E header, catalog games
 into it, refresh the snapshot. The web app derives platforms from the
-data — no code changes anywhere. Just report the new platform and its
-count to the user.
+data. For the private Worker: if `ALLOWED_PLATFORMS` is set on the
+private Pages project (SETUP.md sets it), add the tab there too —
+explicit env always wins; with the env unset the Worker discovers
+tabs from spreadsheet metadata automatically. Just report the new
+platform and its count to the user.
 
 ## Token-efficient operation (for agents)
 
@@ -219,11 +245,15 @@ agent's context, not when systems talk to each other. Follow this:
 - **Routine edits need no agent.** Private-site taps post one diff
   entry each (batch ≤ 50) to the Worker, which title-checks, writes,
   and reads back server-side. Don't re-apply them via connector.
-  Rapid taps on the *same* game can race (concurrent POSTs, snapshot
-  adoption order); different games are independent. For bulk edits,
-  prefer one Export batch (≤ 50/post) over n live taps — each tap
-  otherwise hauls a full-snapshot response. See "Snapshot cadence"
-  below.
+  The UI serializes its POSTs through a queue (tap order is preserved
+  and snapshot adoptions cannot race a second in-flight POST), and
+  each change carries `expectedValue` so a replay cannot overwrite a
+  newer Sheet edit; rapid taps on the same game still collapse to
+  last-tap-wins if values change mid-burst. For bulk edits, prefer
+  one Export batch (≤ 50/post) over n live taps — each tap otherwise
+  hauls a full-snapshot response (~12 Sheets API calls per tap:
+  token + title/value reads + write + read-back + one read per tab).
+  See "Snapshot cadence" below.
 - **Refresh snapshots without flooding context.** Preferred path:
   capture the fresh snapshot from an authenticated private-session
   Worker response (any successful write returns one; use an
@@ -343,10 +373,12 @@ If this folder lives in a GitHub repo deployed by Cloudflare Pages
   edits (local mode, or Worker-unreachable fallback) don't reach the
   Sheet until an export is applied by you. Never claim a browser
   change "synced" before the read-back confirms it.
-- `notes` are stored and searchable by you via the CLI JSON, but the
-  web UI doesn't display them (deliberate; low priority).
-- There are no tests in CI; `tools/testdata/*.csv` exercises the
-  converter's edge cases (Notable/Legendary/Demo tiers, quoted commas). Re-run:
+- `notes` are stripped from the public build/snapshot, displayed on
+  the private build only, and searchable by you via the CLI JSON.
+- Tests run locally (and in GitHub Actions, `.github/workflows/test.yml`):
+  `node --test tools/worker.test.mjs tools/app-pending.test.mjs tools/build-variant.test.mjs`.
+  `tools/testdata/*.csv` exercises the converter's edge cases
+  (Notable/Legendary/Demo tiers, quoted commas). Re-run:
 
   ```
   node tools/csv-to-json.mjs --input-dir tools/testdata --out data/games.example.json
