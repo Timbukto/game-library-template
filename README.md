@@ -1,6 +1,6 @@
 # 🎮 Game Library — your games, your spreadsheet, your site
 
-![Game Library](docs/screenshots/library-desktop.jpg)
+![Game Library with cover art](docs/screenshots/library-desktop.jpg)
 
 **A personal game collection that lives in files you own** — a Google
 Sheet you already know how to edit, a git repo that remembers every
@@ -19,7 +19,7 @@ Track what you own with your own vocabulary — tiers
 five-star scale. Platforms are just Sheet tabs: add a tab, and the
 site picks it up with no code change.
 
-![Library list](docs/screenshots/library-list.jpg)
+<img src="docs/screenshots/library-mobile-dark.jpg" alt="Library on mobile (dark mode) with cover art" width="420">
 
 ## Agent-assisted — in creation and in use
 
