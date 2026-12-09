@@ -29,12 +29,15 @@ function makeEnv() {
       token_uri: "https://oauth2.googleapis.com/token",
     }),
     SPREADSHEET_ID: "test-sheet",
-    // no CF_ACCESS_AUD -> header-identity path (deployed setup sets both)
+    // Header-identity path is opt-in for tests only; production fails
+    // closed unless CF_ACCESS_AUD + CF_ACCESS_TEAM_DOMAIN are set.
+    ALLOW_HEADER_ONLY_AUTH: "1",
   };
 }
 
 // In-memory Sheet: Steam row 2 = Hades (tier ""), row 3 = Some Other Game.
-function makeMockFetch() {
+// options: { corruptReadBack, failSnapshot, metadataTitles }
+function makeMockFetch(options = {}) {
   const grid = {
     "'Steam'!A2": "Hades",
     "'Steam'!D2": "",
@@ -59,6 +62,7 @@ function makeMockFetch() {
         return Response.json({ updatedCells: 1 });
       }
       if (raw.endsWith("!A1:E5000")) {
+        if (options.failSnapshot) throw new Error("snapshot boom");
         // Tab grid for snapshot refresh: header + the two Steam rows.
         return Response.json({
           values: [
@@ -69,7 +73,15 @@ function makeMockFetch() {
         });
       }
       const v = grid[raw];
+      if (options.corruptReadBack && puts.length && raw === "'Steam'!D2") {
+        return Response.json({ values: [["Slop"]] });
+      }
       return Response.json({ values: v === undefined || v === "" ? [] : [[v]] });
+    }
+    if (options.metadataTitles && u.includes("/spreadsheets/test-sheet?")) {
+      return Response.json({
+        sheets: options.metadataTitles.map((title) => ({ properties: { title } })),
+      });
     }
     if (u.includes("sheets.googleapis.com")) return Response.json({ values: [] });
     throw new Error("unexpected fetch: " + u);
@@ -165,11 +177,13 @@ test("invalid inputs are refused per-change without writing", async () => {
 
 // ---------- JWT auth path (CF_ACCESS_AUD + CF_ACCESS_TEAM_DOMAIN set) ----------
 function makeJwtEnv() {
-  return {
+  const env = {
     ...makeEnv(),
     CF_ACCESS_AUD: "test-audience",
     CF_ACCESS_TEAM_DOMAIN: "testteam.cloudflareaccess.com",
   };
+  delete env.ALLOW_HEADER_ONLY_AUTH; // JWT path must actually be exercised
+  return env;
 }
 function b64url(input) {
   return Buffer.from(input).toString("base64url");
@@ -272,6 +286,143 @@ test("JWT path: missing JWT when AUD/TEAM_DOMAIN set -> 403, no write", async ()
   );
   assert.equal(resp.status, 403);
   assert.equal(puts.length, 0);
+});
+
+test("fail closed: no JWT vars and no explicit dev opt-in -> 403 even with email header", async () => {
+  const { fetchImpl, puts } = makeMockFetch();
+  const env = makeEnv();
+  delete env.ALLOW_HEADER_ONLY_AUTH;
+  const resp = await handleChanges(req({ changes: [TIER_CHANGE] }), env, fetchImpl);
+  assert.equal(resp.status, 403);
+  assert.equal(puts.length, 0);
+});
+
+test("JWT path: JWT email differs from header -> 403, no write", async () => {
+  const { fetchImpl, puts } = makeMockFetch();
+  const token = signAccessJwt(jwtClaims()); // editor@example.com
+  const resp = await handleChanges(
+    req({ changes: [TIER_CHANGE] }, {
+      "cf-access-jwt-assertion": token,
+      "cf-access-authenticated-user-email": "stranger@example.com",
+    }),
+    makeJwtEnv(), fetchImpl,
+  );
+  assert.equal(resp.status, 403);
+  assert.equal(puts.length, 0);
+});
+
+test("JWT path: valid JWT with empty email claim -> 403, no write", async () => {
+  const { fetchImpl, puts } = makeMockFetch();
+  const token = signAccessJwt(jwtClaims({ email: "" }));
+  const resp = await handleChanges(
+    req({ changes: [TIER_CHANGE] }, { "cf-access-jwt-assertion": token }),
+    makeJwtEnv(), fetchImpl,
+  );
+  assert.equal(resp.status, 403);
+  assert.equal(puts.length, 0);
+});
+
+test("JWT path: JWT for a different (non-allowlisted) email -> 403, no write", async () => {
+  const { fetchImpl, puts } = makeMockFetch();
+  const token = signAccessJwt(jwtClaims({ email: "other@example.com" }));
+  const resp = await handleChanges(
+    req({ changes: [TIER_CHANGE] }, {
+      "cf-access-jwt-assertion": token,
+      "cf-access-authenticated-user-email": "other@example.com",
+    }),
+    makeJwtEnv(), fetchImpl,
+  );
+  assert.equal(resp.status, 403);
+  assert.equal(puts.length, 0);
+});
+
+test("JWT path: missing exp -> 403, no write", async () => {
+  const { fetchImpl, puts } = makeMockFetch();
+  const claims = jwtClaims();
+  delete claims.exp;
+  const token = signAccessJwt(claims);
+  const resp = await handleChanges(
+    req({ changes: [TIER_CHANGE] }, { "cf-access-jwt-assertion": token }),
+    makeJwtEnv(), fetchImpl,
+  );
+  assert.equal(resp.status, 403);
+  assert.equal(puts.length, 0);
+});
+
+test("expectedValue: cell changed since edit -> conflict, nothing written", async () => {
+  const { fetchImpl, grid, puts } = makeMockFetch();
+  grid["'Steam'!D2"] = "Slop"; // Sheet moved on since the tap (Unrated then)
+  const resp = await handleChanges(
+    req({ changes: [{ ...TIER_CHANGE, expectedValue: "Unrated" }] }),
+    makeEnv(), fetchImpl,
+  );
+  const body = await resp.json();
+  assert.equal(body.results[0].status, "conflict");
+  assert.equal(body.results[0].readBack, "Slop");
+  assert.equal(grid["'Steam'!D2"], "Slop");
+  assert.equal(puts.length, 0);
+});
+
+test("expectedValue: cell still holds edit-time value -> write proceeds", async () => {
+  const { fetchImpl, grid, puts } = makeMockFetch();
+  grid["'Steam'!D2"] = "Slop";
+  const resp = await handleChanges(
+    req({ changes: [{ ...TIER_CHANGE, expectedValue: "Slop" }] }),
+    makeEnv(), fetchImpl,
+  );
+  const body = await resp.json();
+  assert.equal(body.results[0].status, "ok");
+  assert.equal(grid["'Steam'!D2"], "Gud");
+  assert.equal(puts.length, 1);
+});
+
+test("expectedValue: bad value is invalid per-change", async () => {
+  const env = makeEnv();
+  assert.ok(validateChange({ ...TIER_CHANGE, expectedValue: "Legendary" }, env));
+  assert.equal(validateChange({ ...TIER_CHANGE, expectedValue: "Unrated" }, env), null);
+  assert.equal(validateChange(TIER_CHANGE, env), null); // omitted is allowed
+});
+
+test("batch over MAX_CHANGES -> 400, nothing written", async () => {
+  const { fetchImpl, puts } = makeMockFetch();
+  const many = Array.from({ length: 51 }, () => ({ ...TIER_CHANGE }));
+  const resp = await handleChanges(req({ changes: many }), makeEnv(), fetchImpl);
+  assert.equal(resp.status, 400);
+  assert.equal(puts.length, 0);
+});
+
+test("read-back mismatch after write -> error status", async () => {
+  const { fetchImpl } = makeMockFetch({ corruptReadBack: true });
+  const resp = await handleChanges(req({ changes: [TIER_CHANGE] }), makeEnv(), fetchImpl);
+  const body = await resp.json();
+  assert.equal(body.results[0].status, "error");
+  assert.equal(body.results[0].readBack, "Slop");
+});
+
+test("snapshot refresh failure after ok write: snapshot null but pending flag true", async () => {
+  const { fetchImpl } = makeMockFetch({ failSnapshot: true });
+  const resp = await handleChanges(req({ changes: [TIER_CHANGE] }), makeEnv(), fetchImpl);
+  const body = await resp.json();
+  assert.equal(body.results[0].status, "ok");
+  assert.equal(body.snapshot, null);
+  assert.equal(body.snapshotPendingRefresh, true);
+  assert.match(body.snapshotError, /snapshot boom/);
+});
+
+test("tab discovery: metadata titles minus Cover drive validation and snapshot", async () => {
+  const { fetchImpl, puts } = makeMockFetch({ metadataTitles: ["Cover", "Steam"] });
+  const resp = await handleChanges(
+    req({ changes: [
+      { ...TIER_CHANGE },
+      { platform: "Epic", sheetRow: 2, field: "tier", column: "D", value: "Gud", expectedTitle: "Hades" },
+    ] }),
+    makeEnv(), fetchImpl,
+  );
+  const body = await resp.json();
+  assert.equal(body.results[0].status, "ok");
+  assert.equal(body.results[1].status, "invalid"); // Epic not a discovered tab
+  assert.deepEqual(body.snapshot.meta.platforms, { Steam: 2 });
+  assert.equal(puts.length, 1);
 });
 
 test("GET is rejected", async () => {

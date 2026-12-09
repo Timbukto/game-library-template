@@ -1,0 +1,32 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Syntax checks
+        run: |
+          node --check app.js
+          node --check sync-client.js
+          node --check private/functions/api/changes.js
+          node --check tools/build-variant.mjs
+          node --check tools/games-cli.mjs
+          node --check tools/csv-to-json.mjs
+      - name: Unit tests
+        run: node --test tools/worker.test.mjs tools/app-pending.test.mjs tools/build-variant.test.mjs
+      - name: Validate snapshots
+        run: |
+          node tools/games-cli.mjs validate
+          node tools/games-cli.mjs validate --file data/games.example.json
+      - name: Converter fixture matches committed example
+        run: |
+          node tools/csv-to-json.mjs --input-dir tools/testdata --out "$RUNNER_TEMP/example.json"
+          node -e "const fs=require('fs');const a=JSON.parse(fs.readFileSync('data/games.example.json','utf8')).games;const b=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/example.json','utf8')).games;const k=g=>g.platform+'|'+g.sheetRow+'|'+g.title+'|'+g.tier+'|'+g.status;const sa=new Set(a.map(k)),sb=new Set(b.map(k));if(sa.size!==sb.size||[...sa].some(x=>!sb.has(x))){console.error('example fixture drift',[...sa].filter(x=>!sb.has(x)),[...sb].filter(x=>!sa.has(x)));process.exit(1)}console.log('example fixture matches testdata')"
