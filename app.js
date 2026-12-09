@@ -319,8 +319,13 @@
     }
 
     if (isPublic()) {
+      // Read-only implies none of the local/sync header controls:
+      // no Export/Import and no Sheet link (sheetUrl is blanked in
+      // the public build config), and no Reload — a browser refresh
+      // refetches the static snapshot just as well.
       els.exportBtn.hidden = true;
       els.importBtn.hidden = true;
+      els.refreshBtn.hidden = true;
     }
 
     var changeCount = Object.keys(overlay).length;
