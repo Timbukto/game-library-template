@@ -79,7 +79,7 @@ Git workflow the agent should use:
 
 Goal: two Cloudflare Pages projects from this one repo.
 `game-library` stays public and read-only; `game-library-private`
-adds editing behind Cloudflare Access for **`you@example.com` only**,
+adds editing behind Cloudflare Access for **`editor@example.com` only**,
 writing to the Sheet through a Pages Function. The Google
 service-account key lives **only** as a Cloudflare secret on the
 private project — never in git, never in `config.js`.
@@ -111,13 +111,16 @@ reviewed and merged to `main` first — production deploys build from
    `node tools/build-variant.mjs --variant private --out dist-private`;
    **Build output directory:** `dist-private`. Deploy.
 
-### Step C — Put it behind Cloudflare Access (you@example.com only)
+### Step C — Put it behind Cloudflare Access (editor@example.com only)
 
 1. Zero Trust → Access → Applications → Create → Self-hosted.
-   Domain: `game-library-private.pages.dev` (add a preview hostname
-   pattern for branch previews too, e.g. `*.game-library-private.pages.dev`,
-   if the console offers it).
-2. Policy: **Allow** only when email equals `you@example.com`
+   Domain: `game-library-private.pages.dev`. Also cover branch-preview
+   hostnames (`*.game-library-private.pages.dev`) with the same
+   allow-only policy — previews serve the same snapshot and, for the
+   private project, the same write Function, so they must not sit
+   outside Access. (The Worker itself fails closed without its JWT
+   env vars, but Access coverage is the primary gate.)
+2. Policy: **Allow** only when email equals `editor@example.com`
    (one-time PIN or Google login — your choice). No other identity.
 3. Note the application's **Audience tag** and your team domain
    (`<team>.cloudflareaccess.com`) — needed in step D.
@@ -133,13 +136,18 @@ secrets:
 |---|---|---|
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | **Secret** | Paste the full step-A key JSON |
 | `SPREADSHEET_ID` | Variable | The Sheet ID (in `config.js`) |
-| `ALLOWED_EMAIL` | Variable | `you@example.com` |
+| `ALLOWED_EMAIL` | Variable | `editor@example.com` |
 | `ALLOWED_PLATFORMS` | Variable | `Steam,Epic,Xbox,Switch,PC DRM-Free,Wii U,Mobile,3DS` |
 | `CF_ACCESS_AUD` | Variable | Audience tag from step C |
 | `CF_ACCESS_TEAM_DOMAIN` | Variable | `<team>.cloudflareaccess.com` from step C |
 
 Redeploy the private project after setting these. Never put the key
-in git, chat, or `config.js`.
+in git, chat, or `config.js`. The Worker **requires** `CF_ACCESS_AUD`
++ `CF_ACCESS_TEAM_DOMAIN` and refuses all writes without them
+(fail-closed); there is also a dev-only `ALLOW_HEADER_ONLY_AUTH=1`
+opt-in for local testing — never set that on the deployed project.
+If you ever delete `ALLOWED_PLATFORMS`, the Worker instead discovers
+tabs from the spreadsheet metadata (minus `Cover`).
 
 ### Step E — Switch the public project to the read-only build
 
@@ -153,7 +161,7 @@ remains, per the owner's Dec 8 decision).
 
 ### Step F — Verify (acceptance checklist)
 
-1. Phone (signed in as you@example.com): change a tier → row shows
+1. Phone (signed in as editor@example.com): change a tier → row shows
    saving → saved; open the Sheet and confirm that cell (col D/E at
    that row) holds the value; reload on laptop → same value.
 2. Title-mismatch: rename that game's title in the Sheet, then try
@@ -170,8 +178,13 @@ remains, per the owner's Dec 8 decision).
 6. Private build → Export changes still downloads the same diff JSON
    shape as before (fallback works even if the Worker is down).
 7. In the repo: `git grep -i "private_key\|GOOGLE_SERVICE_ACCOUNT_JSON.*=\|BEGIN PRIVATE KEY"`
-   returns nothing in committed files (the Worker *references* the
-   env var name; no key material is ever committed).
+   returns only (a) the Worker's PEM-header strip string
+   (`BEGIN PRIVATE KEY` literal in `pemToArrayBuffer`) and (b) the
+   throwaway test fixture in `tools/worker.test.mjs` — no key material
+   is ever committed. For a stricter check, also confirm no
+   `"private_key": "..."` JSON body and no `*.iam.gserviceaccount.com`
+   address appears outside that fixture (`tools/build-variant.test.mjs`
+   asserts the same for build outputs).
 
 Routine after private edits: the private UI confirms against the
 Sheet immediately, but ask your agent to refresh the snapshot
@@ -180,7 +193,7 @@ Sheet immediately, but ask your agent to refresh the snapshot
 ## Optional later
 
 - **Login-protect a deployment:** see Part 4 (private project behind
-  Zero Trust Access, allowlist `you@example.com` only).
+  Zero Trust Access, allowlist `editor@example.com` only).
 - **Custom domain:** Pages → Custom domains.
 - **Alternative hosts:** Netlify Drop (drag the folder, manual
   redeploys) or GitHub Pages (this repo's `main` branch; `.nojekyll`

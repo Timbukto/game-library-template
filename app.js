@@ -111,11 +111,84 @@
   }
   var overlay = isPublic() ? {} : loadOverlay();
 
+  // Pending entries keep, per field, the value plus safety metadata:
+  //   overlay[key] = { tier: "Gud", status: "Playing",
+  //                    meta: { tier: { expectedTitle, baseValue, ts,
+  //                                    attempts, lastAttemptTs,
+  //                                    lastErrorKind, lastError } } }
+  // expectedTitle/baseValue are captured at tap time (from the snapshot
+  // base) so a later replay can detect row moves / Sheet changes instead
+  // of silently applying the value to whatever now sits at that row.
+  // Entries written by older builds have no meta: they are treated as
+  // conflicted (manual review via Discard + re-apply), never auto-retried.
+  function fieldValue(entry, field) {
+    return entry && typeof entry[field] === "string" ? entry[field] : "";
+  }
+  function fieldMeta(entry, field) {
+    return entry && entry.meta && entry.meta[field] ? entry.meta[field] : null;
+  }
+  function entryFieldCount(entry) {
+    return (entry && entry.tier ? 1 : 0) + (entry && entry.status ? 1 : 0);
+  }
+  function overlayFieldCount() {
+    return Object.keys(overlay).reduce(function (n, k) {
+      return n + entryFieldCount(overlay[k]);
+    }, 0);
+  }
+  function pruneOverlayField(key, field) {
+    var entry = overlay[key];
+    if (!entry) return;
+    delete entry[field];
+    if (entry.meta) delete entry.meta[field];
+    if (!entry.tier && !entry.status) delete overlay[key];
+    else if (entry.meta && !entry.meta.tier && !entry.meta.status) delete entry.meta;
+  }
+  function recordPending(key, field, value, base) {
+    var entry = overlay[key] || {};
+    entry[field] = value;
+    entry.meta = entry.meta || {};
+    entry.meta[field] = {
+      expectedTitle: base.title,
+      baseValue: base[field],
+      ts: Date.now(),
+    };
+    overlay[key] = entry;
+  }
+  function markFieldOutcome(key, field, kind, message) {
+    var entry = overlay[key];
+    if (!entry) return;
+    entry.meta = entry.meta || {};
+    var meta = entry.meta[field] || {};
+    meta.attempts = (meta.attempts || 0) + 1;
+    meta.lastAttemptTs = Date.now();
+    if (kind) {
+      meta.lastErrorKind = kind;
+      meta.lastError = message || "";
+    } else {
+      delete meta.lastErrorKind;
+      delete meta.lastError;
+    }
+    entry.meta[field] = meta;
+  }
+  // Null when the pending field may safely replay against this base;
+  // otherwise a short reason. A conflict is never auto- or manual-retried
+  // and never exported — the user discards it (or reverts the field to the
+  // snapshot value) and re-applies deliberately against the current row.
+  function pendingConflict(base, entry, field) {
+    var meta = fieldMeta(entry, field);
+    if (!meta || !meta.expectedTitle) return "recorded before edit tracking";
+    if (meta.expectedTitle !== base.title) return "row title changed since the edit";
+    if (meta.baseValue !== base[field]) return "Sheet value changed since the edit";
+    return null;
+  }
+
   // Private-sync per-edit state: gameKey -> "saving" | "saved" | "failed".
   // Shown in the sync label and as a small badge on the row; never silent.
   var syncState = {};
   var syncSavedAt = null;
   var retryPromise = null; // in-flight retryPendingSync() pass, if any
+  var syncQueue = Promise.resolve(); // serializes Worker POSTs (tap order)
+  var syncQueued = 0; // POSTs enqueued but not yet finished
   function syncCounts() {
     var c = { saving: 0, saved: 0, failed: 0 };
     Object.keys(syncState).forEach(function (k) { if (c[syncState[k]] != null) c[syncState[k]]++; });
@@ -301,7 +374,7 @@
     }
 
     var when = state.meta && state.meta.generatedAt ? new Date(state.meta.generatedAt) : null;
-    var pending = Object.keys(overlay).length;
+    var pending = overlayFieldCount();
     var sc = syncCounts();
     if (state.status === "loading") {
       els.syncLabel.textContent = "Loading…";
@@ -330,7 +403,7 @@
       if (els.discardPendingBtn) els.discardPendingBtn.hidden = true;
     }
 
-    var changeCount = Object.keys(overlay).length;
+    var changeCount = overlayFieldCount();
     els.exportCount.hidden = changeCount === 0;
     els.exportCount.textContent = String(changeCount);
     els.exportBtn.disabled = changeCount === 0;
@@ -342,11 +415,13 @@
     if (!isPublic()) {
       if (els.retryPendingBtn) {
         els.retryPendingBtn.hidden = !isSync() || changeCount === 0;
-        els.retryPendingBtn.disabled = changeCount === 0 || sc.saving > 0 || !!retryPromise;
+        els.retryPendingBtn.disabled =
+          changeCount === 0 || sc.saving > 0 || syncQueued > 0 || !!retryPromise;
       }
       if (els.discardPendingBtn) {
         els.discardPendingBtn.hidden = changeCount === 0;
-        els.discardPendingBtn.disabled = changeCount === 0 || sc.saving > 0 || !!retryPromise;
+        els.discardPendingBtn.disabled =
+          changeCount === 0 || sc.saving > 0 || syncQueued > 0 || !!retryPromise;
       }
     }
 
@@ -699,8 +774,10 @@
   }
 
   // One diff entry in exactly the Export-changes shape (see exportChanges).
-  function buildChange(base, field, value) {
-    return {
+  // expectedValue (optional) is the cell's UI value when the edit was made;
+  // the Worker refuses with "conflict" if the Sheet cell has since changed.
+  function buildChange(base, field, value, expectedValue) {
+    var change = {
       platform: base.platform,
       sheetRow: base.sheetRow,
       field: field,
@@ -709,6 +786,8 @@
       value: field === "tier" ? (value === "Unrated" ? "" : value) : (value === "None" ? "" : value),
       expectedTitle: base.title,
     };
+    if (expectedValue !== undefined) change.expectedValue = expectedValue;
+    return change;
   }
 
   function refocusRow(key) {
@@ -722,11 +801,10 @@
     if (isPublic()) return; // no write path on the public build
     var key = gameKey(game);
     var base = state.snapshotGames.find(function (g) { return gameKey(g) === key; });
-    var entry = Object.assign({}, overlay[key]);
-    if (base && base[field] !== value) entry[field] = value;
-    else delete entry[field];
-    if (Object.keys(entry).length === 0) delete overlay[key];
-    else overlay[key] = entry;
+    // Capture safety metadata from the snapshot base at tap time. Tapping
+    // back to the snapshot value prunes the pending field (and its meta).
+    if (base && base[field] !== value) recordPending(key, field, value, base);
+    else pruneOverlayField(key, field);
     saveOverlay(overlay);
 
     state.games = applyOverlay(state.snapshotGames);
@@ -736,14 +814,16 @@
     refocusRow(key);
     setNotice(null, true);
 
-    if (isSync() && base) syncChange(base, buildChange(base, field, value));
+    // expectedValue = the value shown before this tap (pre-tap optimistic
+    // value), which is what the Sheet cell is expected to still hold.
+    if (isSync() && base) syncChange(base, buildChange(base, field, value, game[field]));
   }
 
   // Private build: the optimistic edit above is already on screen; now ask
   // the Worker (private sync client) to title-check + write + read back.
   //   ok              -> confirmed Sheet value (adopt Worker snapshot when
   //                      returned); overlay entry for it is dropped.
-  //   title-mismatch / invalid / error -> server refused or failed:
+  //   title-mismatch / conflict / invalid / error -> server refused:
   //                      nothing was written. The overlay entry is KEPT
   //                      pending (marked "not saved") so the edit is never
   //                      silently lost — the user can Reload + Retry,
@@ -751,10 +831,28 @@
   //                      re-checks the title), or Discard it explicitly.
   //   unreachable/500 -> edit kept browser-local as a pending fallback,
   //                      marked "not saved"; Export changes still works.
-  async function syncChange(base, change) {
+  // POSTs are serialized through syncQueue so rapid taps land in tap
+  // order and a snapshot adoption cannot race a second in-flight POST
+  // for the same game. Every outcome is recorded on the pending entry's
+  // meta (lastErrorKind: "network" = auto-retriable, "refused" = manual
+  // Retry only) and persisted with the overlay.
+  function syncChange(base, change) {
+    syncQueued++;
+    renderAll();
+    var run = syncQueue.then(function () { return syncChangeInternal(base, change); });
+    syncQueue = run.then(
+      function () { syncQueued--; },
+      function () { syncQueued--; renderAll(); }
+    );
+    return run;
+  }
+
+  async function syncChangeInternal(base, change) {
     var key = gameKey(base);
     if (typeof window.__glSync !== "function") {
       syncState[key] = "failed";
+      markFieldOutcome(key, change.field, "refused", "save service not available in this build");
+      saveOverlay(overlay);
       renderAll();
       setNotice("Save service is not available in this build — your edit is kept only in this browser. Use “Export changes” to hand it to your agent instead.", false);
       return;
@@ -766,6 +864,8 @@
       resp = await window.__glSync(change);
     } catch (err) {
       syncState[key] = "failed";
+      markFieldOutcome(key, change.field, err.kind === "refused" ? "refused" : "network", err.message);
+      saveOverlay(overlay);
       renderAll();
       setNotice("Couldn’t save to the Sheet (" + err.message + "). The edit is kept only in this browser — not in the Sheet. Use “Export changes” (fallback) or try again.", false);
       return;
@@ -773,6 +873,8 @@
     var result = resp && resp.results && resp.results[0];
     if (!result) {
       syncState[key] = "failed";
+      markFieldOutcome(key, change.field, "refused", "unexpected reply from save service");
+      saveOverlay(overlay);
       renderAll();
       setNotice("Save service returned an unexpected reply — the edit is kept only in this browser. Use “Export changes” (fallback).", false);
       return;
@@ -786,11 +888,8 @@
       } else {
         base[change.field] = change.field === "tier"
           ? normalizeTier(result.readBack)
-          : normalizeStatus(result.readBack, "");
-        if (overlay[key]) {
-          delete overlay[key][change.field];
-          if (Object.keys(overlay[key]).length === 0) delete overlay[key];
-        }
+          : normalizeStatus(result.readBack);
+        pruneOverlayField(key, change.field);
         saveOverlay(overlay);
         state.games = applyOverlay(state.snapshotGames);
         renderAll();
@@ -805,41 +904,78 @@
       }, 4000);
       return;
     }
-    // Refused/failed (title-mismatch / invalid / error): nothing was
-    // written. KEEP the overlay entry pending — never silently drop the
-    // user's edit. It stays applied on screen, marked "not saved", until
-    // a later Retry succeeds, the user Discards it (with confirmation),
-    // or an agent applies it via Export (whose manual write-back
-    // re-checks the expected title before writing anything).
+    // Refused/failed (title-mismatch / conflict / invalid / error):
+    // nothing was written. KEEP the overlay entry pending — never
+    // silently drop the user's edit. It stays applied on screen, marked
+    // "not saved", and is recorded as refused so automatic retries skip
+    // it (a deterministic refusal would just fail again on every load);
+    // the user can Retry pending manually after checking the row,
+    // Discard it (with confirmation), or Export it for their agent
+    // (whose manual write-back re-checks title and expected value).
     state.games = applyOverlay(state.snapshotGames);
     syncState[key] = "failed";
+    markFieldOutcome(key, change.field, "refused", result.message || result.status);
+    saveOverlay(overlay);
     renderAll();
-    setNotice("Not saved — " + (result.message || result.status) + " Nothing was written to the Sheet. Your edit stays pending in this browser if it differs from the snapshot — reload data and check the row, then Retry pending, Discard pending, or Export changes for your agent.", false);
+    setNotice("Not saved — " + (result.message || result.status) + " Nothing was written to the Sheet. Your edit stays pending in this browser if it differs from the snapshot — check the row, then Retry pending, Discard pending, or Export changes for your agent.", false);
   }
 
-  // Replay every pending overlay entry (browser-local edits the Worker
-  // POST threw on, so syncChange kept them) once, sequentially, through
-  // the same syncChange path a fresh tap uses — Worker title-check,
-  // write, read-back, snapshot adoption included. Entries whose POST
-  // throws again — or that the Worker refuses (title-mismatch etc.) —
-  // stay pending for Export/Discard; syncChange never drops them.
-  // Triggers: after load (adoptDoc has just pruned entries
-  // the Sheet already holds), manual Reload, Import, the Retry button,
-  // and reconnect ('online'). Concurrent calls coalesce onto the
-  // in-flight pass. Sync mode only: local mode has no save service —
-  // its pending entries go through Export instead.
-  function retryPendingSync() {
+  // Replay pending overlay entries through the same syncChange path a
+  // fresh tap uses — Worker title-check, expected-value check, write,
+  // read-back, snapshot adoption included. Eligibility:
+  //   - conflicted entries (row title or Sheet value changed since the
+  //     tap, per stored meta) are NEVER replayed automatically or by
+  //     the Retry button — they stay visible until Discarded or the
+  //     field is re-tapped back to the snapshot value.
+  //   - entries the Worker already refused (lastErrorKind "refused")
+  //     are skipped by automatic triggers and replayed only by the
+  //     manual Retry button (opts.manual).
+  //   - network-failed entries replay on load/reconnect/Reload/Import.
+  // Orphaned entries (game absent from the snapshot) are kept, counted,
+  // and reported — never silently deleted. Concurrent calls coalesce
+  // onto the in-flight pass. Sync mode only.
+  function retryPendingSync(opts) {
+    var manual = !!(opts && opts.manual);
     if (retryPromise) return retryPromise;
     if (!isSync() || isPublic()) return Promise.resolve();
     var entries = [];
+    var skippedConflict = 0;
+    var skippedRefused = 0;
+    var skippedOrphan = 0;
     Object.keys(overlay).forEach(function (k) {
       var o = overlay[k];
       if (!o) return;
-      if (o.tier) entries.push({ key: k, field: "tier", value: o.tier });
-      if (o.status) entries.push({ key: k, field: "status", value: o.status });
+      var base = state.snapshotGames.find(function (g) { return gameKey(g) === k; });
+      ["tier", "status"].forEach(function (field) {
+        var value = fieldValue(o, field);
+        if (!value) return;
+        if (!base) { skippedOrphan++; return; }
+        if (base[field] === value) {
+          pruneOverlayField(k, field); // Sheet/snapshot already holds it
+          saveOverlay(overlay);
+          return;
+        }
+        if (pendingConflict(base, o, field)) { skippedConflict++; return; }
+        var meta = fieldMeta(o, field);
+        if (!manual && meta && meta.lastErrorKind === "refused") {
+          skippedRefused++;
+          return;
+        }
+        entries.push({
+          key: k, field: field, value: value,
+          expectedValue: meta && meta.baseValue !== undefined ? meta.baseValue : base[field],
+        });
+      });
     });
-    if (!entries.length) return Promise.resolve();
+    if (!entries.length && !skippedConflict && !skippedRefused && !skippedOrphan) {
+      return Promise.resolve();
+    }
     retryPromise = (async function () {
+      // Yield once so the outer assignment lands before any synchronous
+      // completion: a skipped-only pass (no entries) would otherwise run
+      // its finally (retryPromise = null) before the assignment, leaving
+      // a permanently-resolved retryPromise that blocks later retries.
+      await Promise.resolve();
       try {
         for (var i = 0; i < entries.length; i++) {
           var e = entries[i];
@@ -848,13 +984,24 @@
           var base = state.snapshotGames.find(function (g) { return gameKey(g) === e.key; });
           if (!base) continue;
           if (base[e.field] === e.value) {
-            delete cur[e.field];
-            if (!Object.keys(cur).length) delete overlay[e.key];
+            pruneOverlayField(e.key, e.field);
             saveOverlay(overlay);
             continue;
           }
-          await syncChange(base, buildChange(base, e.field, e.value));
+          if (pendingConflict(base, cur, e.field)) continue; // snapshot adopted mid-pass
+          await syncChange(base, buildChange(base, e.field, e.value, e.expectedValue));
         }
+        var notes = [];
+        if (skippedConflict) {
+          notes.push(skippedConflict + " pending edit(s) conflict with the current Sheet rows (title or value changed since they were made) — review the highlighted rows, then Discard pending and re-apply, or set the field back to its snapshot value.");
+        }
+        if (skippedOrphan) {
+          notes.push(skippedOrphan + " pending edit(s) belong to games no longer in the snapshot — kept, not deleted; Discard pending to drop them.");
+        }
+        if (skippedRefused && !manual) {
+          notes.push(skippedRefused + " refused edit(s) were not retried automatically — check the row, then use Retry pending.");
+        }
+        if (notes.length) setNotice(notes.join(" "), false);
       } finally {
         retryPromise = null;
         renderAll();
@@ -867,12 +1014,12 @@
   // Drop all pending overlay entries locally: nothing was (or will be)
   // written to the Sheet for them, and rows revert to snapshot values.
   function discardPending() {
-    var count = Object.keys(overlay).length;
+    var count = overlayFieldCount();
     if (!count) {
       setNotice("No pending local changes to discard.", true);
       return;
     }
-    if (syncCounts().saving > 0 || retryPromise) {
+    if (syncCounts().saving > 0 || syncQueued > 0 || retryPromise) {
       setNotice("Wait for the in-flight save to finish, then discard pending changes.", false);
       return;
     }
@@ -891,7 +1038,7 @@
       " — nothing was written to the Sheet for them; rows reverted to the snapshot values.", true);
   }
 
-  if (els.retryPendingBtn) els.retryPendingBtn.addEventListener("click", function () { retryPendingSync(); });
+  if (els.retryPendingBtn) els.retryPendingBtn.addEventListener("click", function () { retryPendingSync({ manual: true }); });
   if (els.discardPendingBtn) els.discardPendingBtn.addEventListener("click", discardPending);
   window.addEventListener("online", function () { retryPendingSync(); });
 
@@ -1038,13 +1185,20 @@
     state.snapshotGames = list;
     state.meta = doc.meta || {};
     if (!keepOverlay) {
-      // Prune overlay entries that no longer exist or now match the base.
+      // Prune only fields the new snapshot already holds. Entries whose
+      // game is absent from this snapshot are ORPHANED, not deleted:
+      // they stay pending (counted in the header, droppable via Discard)
+      // so a truncated/partial snapshot adoption can never silently
+      // destroy a pending edit. Conflicted entries (title/value changed
+      // vs their stored meta) are likewise kept for manual resolution.
       Object.keys(overlay).forEach(function (k) {
         var base = list.find(function (g) { return gameKey(g) === k; });
-        if (!base) { delete overlay[k]; return; }
-        if (overlay[k].tier && overlay[k].tier === base.tier) delete overlay[k].tier;
-        if (overlay[k].status && overlay[k].status === base.status) delete overlay[k].status;
-        if (Object.keys(overlay[k]).length === 0) delete overlay[k];
+        if (!base) return;
+        ["tier", "status"].forEach(function (field) {
+          if (overlay[k] && overlay[k][field] && overlay[k][field] === base[field]) {
+            pruneOverlayField(k, field);
+          }
+        });
       });
       saveOverlay(overlay);
     }
@@ -1088,6 +1242,8 @@
       var text = await resp.text();
       var jsonText = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
       var payload = JSON.parse(jsonText);
+      // gviz table.rows contains DATA rows only (the header lives in
+      // table.cols labels), so rows[0] is sheet row 2 — do not skip it.
       var rows = (payload.table && payload.table.rows) || [];
       var header = ((payload.table && payload.table.cols) || []).map(function (c) {
         return String((c && c.label) || "").trim().toLowerCase();
@@ -1098,7 +1254,6 @@
       if (iTitle === -1) throw new Error("tab " + tab + " has no Title column");
       var count = 0;
       rows.forEach(function (r, idx) {
-        if (idx === 0) return; // header row is sheet row 1
         var cells = (r && r.c) || [];
         var val = function (i) {
           if (i === -1 || !cells[i]) return "";
@@ -1109,7 +1264,7 @@
         if (!title) return;
         all.push(normalizeGame({
           platform: tab,
-          sheetRow: idx + 1,
+          sheetRow: idx + 2, // +1 for the header row: first data row is row 2
           title: title,
           dateAcquired: val(iDate),
           notes: val(iNotes),
@@ -1169,15 +1324,27 @@
 
   function exportChanges() {
     var changes = [];
+    var skippedConflict = 0;
+    var skippedOrphan = 0;
     Object.keys(overlay).forEach(function (k) {
       var base = state.snapshotGames.find(function (g) { return gameKey(g) === k; });
-      if (!base) return;
       var o = overlay[k];
-      if (o.tier) changes.push(buildChange(base, "tier", o.tier));
-      if (o.status) changes.push(buildChange(base, "status", o.status));
+      if (!o) return;
+      ["tier", "status"].forEach(function (field) {
+        var value = fieldValue(o, field);
+        if (!value) return;
+        if (!base) { skippedOrphan++; return; }
+        if (base[field] === value) return; // already in the snapshot
+        if (pendingConflict(base, o, field)) { skippedConflict++; return; }
+        var meta = fieldMeta(o, field);
+        changes.push(buildChange(base, field, value, meta && meta.baseValue !== undefined ? meta.baseValue : base[field]));
+      });
     });
+    var skippedNote =
+      (skippedConflict ? " Left out " + skippedConflict + " conflicted edit(s) whose row title/value changed since they were made — review those rows, then Discard pending and re-apply." : "") +
+      (skippedOrphan ? " Left out " + skippedOrphan + " edit(s) for games no longer in the snapshot." : "");
     if (!changes.length) {
-      setNotice("No local changes to export.", true);
+      setNotice("No exportable local changes." + skippedNote, true);
       return;
     }
     var today = new Date().toISOString().slice(0, 10);
@@ -1186,7 +1353,7 @@
       spreadsheetId: SHEET_ID || (state.meta && state.meta.spreadsheetId) || null,
       changes: changes,
     });
-    setNotice("Exported " + changes.length + " change(s). Give the downloaded JSON to your agent and ask it to write them back to the Sheet (see AGENT.md).", true);
+    setNotice("Exported " + changes.length + " change(s). Give the downloaded JSON to your agent and ask it to write them back to the Sheet (see AGENT.md)." + skippedNote, true);
   }
   els.exportBtn.addEventListener("click", exportChanges);
 

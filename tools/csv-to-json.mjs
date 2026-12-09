@@ -75,6 +75,11 @@ export function csvToGames(csvText, platform) {
   const iNotes = col("notes");
   const iTier = col("tier");
   const iStatus = col("status");
+  // The A–E schema is contractual: a missing Tier/Status header means a
+  // truncated/misaligned export. Warn loudly instead of silently
+  // zeroing every tier/status in the snapshot.
+  if (iTier === -1) console.error(`WARNING: platform "${platform}": CSV has no Tier column — all tiers will read Unrated. Check the export.`);
+  if (iStatus === -1) console.error(`WARNING: platform "${platform}": CSV has no Status column — all statuses will read None. Check the export.`);
   const cell = (r, i) => (i === -1 ? "" : String(r[i] ?? "").trim());
 
   const games = [];

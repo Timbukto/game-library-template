@@ -193,9 +193,11 @@ the repo, if connected). The agent workflow above regenerates
 - If you set `sheetUrl` in `config.js`, the "Open the Sheet" link is
   public to anyone who can load the page. Anyone who can open that
   link may be able to request/edit the Sheet, depending on its sharing
-  settings. For a public copy, leave `sheetUrl: ""` (this repo's own
-  public build keeps the link deliberately — the owner accepted that
-  access requests may trickle in).
+  settings. For a public copy, leave `sheetUrl: ""`. The public build
+  used for the demo deployment above blanks both the Sheet ID and URL
+  in its generated `config.js` (asserted by the build tool), so the
+  public site has no Sheet link at all; only the private build
+  carries it.
 - The **public build** (`--variant public`) additionally strips Notes
   and Sheet ID/URL from its served snapshot and ships no write code —
   but a static public snapshot still reveals titles/tiers/statuses to
@@ -241,7 +243,7 @@ no enum edits, no migration.
 | `app.js` | Library UI: search, views, filters, dot menu, local edits, export/import, optional live Sheet read |
 | `config.js` | Your deployment's title/handle, Sheet link/ID, live-mode toggle |
 | `config.example.js` | Blank template config for sharing/forking |
-| `data/games.json` | Snapshot the site displays (generated; start empty) |
+| `data/games.json` | Snapshot the site displays (ships with the 6-game example; replace with your real library) |
 | `data/games.example.json` | 6-game example (`?data=./data/games.example.json`) |
 | `data/pending-writebacks.json` | Created by `games-cli.mjs set-*`; agent applies then clears |
 | `tools/csv-to-json.mjs` | Sheet tab CSVs → snapshot, with tier/status normalization |

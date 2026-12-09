@@ -5,13 +5,22 @@
     "sheetUrl": "",
     "generatedAt": "2026-11-27T00:00:00.000Z",
     "platforms": {
+      "PC DRM-Free": 1,
       "Steam": 3,
-      "Xbox": 2,
-      "PC DRM-Free": 1
+      "Xbox": 2
     },
     "total": 6
   },
   "games": [
+    {
+      "platform": "PC DRM-Free",
+      "sheetRow": 2,
+      "title": "Legendary Example",
+      "dateAcquired": "Oct 1, 2018",
+      "notes": "",
+      "tier": "Gud",
+      "status": "Replay"
+    },
     {
       "platform": "Steam",
       "sheetRow": 2,
@@ -56,15 +65,6 @@
       "notes": "",
       "tier": "Gud",
       "status": "Up next"
-    },
-    {
-      "platform": "PC DRM-Free",
-      "sheetRow": 2,
-      "title": "Legendary Example",
-      "dateAcquired": "Oct 1, 2018",
-      "notes": "",
-      "tier": "Gud",
-      "status": "Replay"
     }
   ]
 }
