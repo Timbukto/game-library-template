@@ -48,11 +48,9 @@
     if (v === "Slop") return "Slop";
     return "Unrated";
   }
-  function normalizeStatus(rawStatus, rawBucket) {
+  function normalizeStatus(rawStatus) {
     var s = String(rawStatus == null ? "" : rawStatus).trim();
     if (STATUS_ORDER.indexOf(s) !== -1) return s;
-    var b = String(rawBucket == null ? "" : rawBucket).trim();
-    if (b === "Yes" || b === "TRUE" || b === "true" || b === "x" || b === "X") return "Up next";
     return "None";
   }
   function normalizeGame(g) {
@@ -63,7 +61,7 @@
       dateAcquired: String(g.dateAcquired == null ? "" : g.dateAcquired),
       notes: String(g.notes == null ? "" : g.notes),
       tier: normalizeTier(g.tier),
-      status: normalizeStatus(g.status, g.bucketList),
+      status: normalizeStatus(g.status),
     };
   }
   function gameKey(g) {
@@ -687,8 +685,8 @@
       platform: base.platform,
       sheetRow: base.sheetRow,
       field: field,
-      column: field === "tier" ? "D" : "F",
-      range: quoteSheetName(base.platform) + "!" + (field === "tier" ? "D" : "F") + base.sheetRow,
+      column: field === "tier" ? "D" : "E",
+      range: quoteSheetName(base.platform) + "!" + (field === "tier" ? "D" : "E") + base.sheetRow,
       value: field === "tier" ? (value === "Unrated" ? "" : value) : (value === "None" ? "" : value),
       expectedTitle: base.title,
     };
@@ -995,7 +993,7 @@
       });
       var col = function (name) { return header.indexOf(name); };
       var iTitle = col("title"), iDate = col("date acquired"), iNotes = col("notes"),
-          iTier = col("tier"), iBucket = col("bucket list"), iStatus = col("status");
+          iTier = col("tier"), iStatus = col("status");
       if (iTitle === -1) throw new Error("tab " + tab + " has no Title column");
       var count = 0;
       rows.forEach(function (r, idx) {
@@ -1015,7 +1013,7 @@
           dateAcquired: val(iDate),
           notes: val(iNotes),
           tier: val(iTier),
-          status: normalizeStatus(val(iStatus), val(iBucket)),
+          status: normalizeStatus(val(iStatus)),
         }));
         count++;
       });
