@@ -173,7 +173,7 @@ async function main() {
     const game = findGame(doc.games);
 
     const field = command === "set-tier" ? "tier" : "status";
-    const column = field === "tier" ? "D" : "F";
+    const column = field === "tier" ? "D" : "E";
     const value = field === "tier" ? canonicalTierArg(valueRaw) : canonicalStatusArg(valueRaw);
     game[field] = value;
     await saveGames(doc);

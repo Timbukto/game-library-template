@@ -84,12 +84,11 @@ behind Cloudflare Access — see [SETUP.md](./SETUP.md) Part 4.
 2. Add one tab per platform — the tab name is the platform name
    (`Steam`, `Epic`, `Xbox`, …).
 3. In row 1 of every tab, paste this header:
-   `Title | Date Acquired | Notes | Tier | Bucket List | Status`
+   `Title | Date Acquired | Notes | Tier | Status`
 4. Add games, one row each. Values the site understands:
    - **Tier:** `Gud`, `Slop`, or blank (= Unrated).
      `Notable` / `Legendary` also count as Gud.
    - **Status:** `Up next`, `Playing`, `Played`, `Replay`, or blank.
-   - **Bucket List:** `Yes` on a blank-status row means Up next.
    - **Date Acquired:** free text, e.g. `Jan 1, 2020`.
 5. Don't insert, sort, or delete rows mid-tab — row numbers are the
    write-back addresses. Append new games at the bottom.
