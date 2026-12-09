@@ -115,6 +115,7 @@
   // Shown in the sync label and as a small badge on the row; never silent.
   var syncState = {};
   var syncSavedAt = null;
+  var retryPromise = null; // in-flight retryPendingSync() pass, if any
   function syncCounts() {
     var c = { saving: 0, saved: 0, failed: 0 };
     Object.keys(syncState).forEach(function (k) { if (c[syncState[k]] != null) c[syncState[k]]++; });
@@ -238,6 +239,7 @@
   function $(id) { return document.getElementById(id); }
   var els = {};
   ["subline", "statsChips", "syncLabel", "refreshBtn", "exportBtn", "exportCount", "importBtn", "importFile",
+   "retryPendingBtn", "discardPendingBtn",
    "sheetLink", "notice", "legendTop", "legendFoot", "viewTabs", "shelfSection", "shelfList", "shelfSeeAll",
    "searchInput", "searchClear", "sortSelect", "platformChips", "countLeft", "countRight", "listContainer",
   ].forEach(function (id) { els[id] = $(id); });
@@ -324,12 +326,29 @@
       els.exportBtn.hidden = true;
       els.importBtn.hidden = true;
       els.refreshBtn.hidden = true;
+      if (els.retryPendingBtn) els.retryPendingBtn.hidden = true;
+      if (els.discardPendingBtn) els.discardPendingBtn.hidden = true;
     }
 
     var changeCount = Object.keys(overlay).length;
     els.exportCount.hidden = changeCount === 0;
     els.exportCount.textContent = String(changeCount);
     els.exportBtn.disabled = changeCount === 0;
+
+    // Pending-change controls: Retry replays not-yet-Sheet-confirmed
+    // overlay entries through the sync path (sync mode only); Discard
+    // drops them locally (nothing reaches the Sheet). Both appear only
+    // while pending entries exist, and disable while a save is in flight.
+    if (!isPublic()) {
+      if (els.retryPendingBtn) {
+        els.retryPendingBtn.hidden = !isSync() || changeCount === 0;
+        els.retryPendingBtn.disabled = changeCount === 0 || sc.saving > 0 || !!retryPromise;
+      }
+      if (els.discardPendingBtn) {
+        els.discardPendingBtn.hidden = changeCount === 0;
+        els.discardPendingBtn.disabled = changeCount === 0 || sc.saving > 0 || !!retryPromise;
+      }
+    }
 
     var url = (state.meta && state.meta.sheetUrl) || SHEET_URL;
     if (url) {
@@ -794,6 +813,78 @@
     setNotice("Not saved — " + (result.message || result.status) + " The edit was reverted; nothing was written to the Sheet.", false);
   }
 
+  // Replay every pending overlay entry (browser-local edits the Worker
+  // POST threw on, so syncChange kept them) once, sequentially, through
+  // the same syncChange path a fresh tap uses — Worker title-check,
+  // write, read-back, snapshot adoption included. Entries whose POST
+  // throws again stay pending; refused entries are reverted by
+  // syncChange. Triggers: after load (adoptDoc has just pruned entries
+  // the Sheet already holds), manual Reload, Import, the Retry button,
+  // and reconnect ('online'). Concurrent calls coalesce onto the
+  // in-flight pass. Sync mode only: local mode has no save service —
+  // its pending entries go through Export instead.
+  function retryPendingSync() {
+    if (retryPromise) return retryPromise;
+    if (!isSync() || isPublic()) return Promise.resolve();
+    var entries = [];
+    Object.keys(overlay).forEach(function (k) {
+      var o = overlay[k];
+      if (!o) return;
+      if (o.tier) entries.push({ key: k, field: "tier", value: o.tier });
+      if (o.status) entries.push({ key: k, field: "status", value: o.status });
+    });
+    if (!entries.length) return Promise.resolve();
+    retryPromise = (async function () {
+      try {
+        for (var i = 0; i < entries.length; i++) {
+          var e = entries[i];
+          var cur = overlay[e.key];
+          if (!cur || cur[e.field] !== e.value) continue; // pruned/changed meanwhile
+          var base = state.snapshotGames.find(function (g) { return gameKey(g) === e.key; });
+          if (!base) continue;
+          if (base[e.field] === e.value) {
+            delete cur[e.field];
+            if (!Object.keys(cur).length) delete overlay[e.key];
+            saveOverlay(overlay);
+            continue;
+          }
+          await syncChange(base, buildChange(base, e.field, e.value));
+        }
+      } finally {
+        retryPromise = null;
+        renderAll();
+      }
+    })();
+    renderAll();
+    return retryPromise;
+  }
+
+  // Drop all pending overlay entries locally: nothing was (or will be)
+  // written to the Sheet for them, and rows revert to snapshot values.
+  function discardPending() {
+    var count = Object.keys(overlay).length;
+    if (!count) {
+      setNotice("No pending local changes to discard.", true);
+      return;
+    }
+    if (syncCounts().saving > 0 || retryPromise) {
+      setNotice("Wait for the in-flight save to finish, then discard pending changes.", false);
+      return;
+    }
+    overlay = {};
+    syncState = {};
+    syncSavedAt = null;
+    saveOverlay(overlay);
+    state.games = applyOverlay(state.snapshotGames);
+    renderAll();
+    setNotice("Discarded " + count + " pending local change" + (count === 1 ? "" : "s") +
+      " — nothing was written to the Sheet for them; rows reverted to the snapshot values.", true);
+  }
+
+  if (els.retryPendingBtn) els.retryPendingBtn.addEventListener("click", function () { retryPendingSync(); });
+  if (els.discardPendingBtn) els.discardPendingBtn.addEventListener("click", discardPending);
+  window.addEventListener("online", function () { retryPendingSync(); });
+
   // Menu dismissal: outside tap, Escape, scroll, resize.
   document.addEventListener("pointerdown", function (e) {
     if (!menuEl || menuEl.hidden) return;
@@ -1049,7 +1140,9 @@
     }
   }
 
-  els.refreshBtn.addEventListener("click", function () { loadData(); });
+  els.refreshBtn.addEventListener("click", function () {
+    loadData().then(function () { retryPendingSync(); });
+  });
 
   // ---------- export local changes for the agent ----------
   function downloadJson(filename, obj) {
@@ -1099,6 +1192,7 @@
       if (!doc || !Array.isArray(doc.games)) throw new Error("file has no games array");
       adoptDoc(doc, false);
       setNotice("Imported snapshot: " + state.games.length + " games" + (doc.meta && doc.meta.generatedAt ? " (generated " + doc.meta.generatedAt + ")" : "") + ".", true);
+      retryPendingSync(); // fire-and-forget: any still-pending entries replay against the imported base
     } catch (err) {
       setNotice("Import failed: " + err.message, false);
     }
@@ -1128,10 +1222,10 @@
     } else if (isSync()) {
       el.textContent =
         "Tap a game\u2019s dot to open its menu: pick a status — or No status to clear it — or mark it Gud to keep it, or Slop to file it as Slop. " +
-        "Edits save straight to the Google Sheet (each row shows saving / saved / not saved). If saving fails, Export changes above still works as a fallback for your agent. " +
+        "Edits save straight to the Google Sheet (each row shows saving / saved / not saved). If saving fails, the edit stays pending in this browser and retries automatically on reload or reconnect — or use Retry pending, Discard pending, or Export changes above. " +
         "A long title stays on one line — tap it to scroll and read the full name.";
     }
   })();
   renderAll();
-  loadData();
+  loadData().then(function () { retryPendingSync(); });
 })();
