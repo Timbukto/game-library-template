@@ -265,6 +265,11 @@ async function main() {
       "utf8",
     );
   }
+  // Cover thumbnails (tools/fetch-covers.mjs): titles + image URLs only,
+  // safe for both variants. Optional — absent until covers are fetched.
+  await copyRequired("data/covers.json").catch((err) => {
+    if (err.code !== "ENOENT") throw err;
+  });
 
   // generated config.js
   await writeFile(join(out, "config.js"), generatedConfig(src, isPrivate), "utf8");

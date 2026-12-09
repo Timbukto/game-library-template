@@ -234,6 +234,45 @@ Add the tab to the Sheet, export it as `<Tab Name>.csv`, re-run the
 converter. The app discovers platforms from the data — no code changes,
 no enum edits, no migration.
 
+## Optional: cover art and Steam import
+
+Both tools read their keys from environment variables (put them in
+`.env`, which is gitignored) and never write a key to the site or repo.
+
+**Cover thumbnails.** Get a free API key at
+[steamgriddb.com](https://www.steamgriddb.com/profile/preferences/api), then:
+
+```
+SGDB_API_KEY=... npm run covers            # add --retry-missing to re-try misses
+```
+
+This looks up each title on SteamGridDB and caches the thumbnail URL in
+`data/covers.json`, keyed by normalized title (so a game on two
+platforms shares one cover). Only new titles are looked up on later
+runs; misses are stored as `null`. The site shows a small cover beside
+each title when the file exists and a blank placeholder otherwise.
+Lookups use the first search match, so check obscure titles and fix any
+wrong entry by hand. Images are hotlinked from SteamGridDB's CDN.
+
+**Steam library import.** Get a Steam Web API key at
+[steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey)
+and set your profile's *Game details* privacy to Public, then:
+
+```
+STEAM_API_KEY=... STEAM_ID=<SteamID64, profile name or profile URL> npm run steam -- --dry-run
+STEAM_API_KEY=... STEAM_ID=... npm run steam
+```
+
+Owned games that are not yet in the library are appended to the Steam
+platform A–Z as Unrated with no status; existing games (tier, status,
+notes, row) are never changed or removed. It updates `data/games.json`
+and writes `sheet-csv/Steam.csv` in the Steam tab's layout with rows
+aligned to `sheetRow`, so you can import it into the Sheet (File →
+Import → Replace current sheet) and keep the Sheet as the source of
+truth. Steam also lists playtest and test-server apps as owned; delete
+any you don't want. Steam's API has no purchase date, so Date Acquired
+stays blank.
+
 ## Files
 
 | File | Purpose |
@@ -249,6 +288,8 @@ no enum edits, no migration.
 | `tools/csv-to-json.mjs` | Sheet tab CSVs → snapshot, with tier/status normalization |
 | `tools/games-cli.mjs` | Stats/search/validate/set-tier/set-status for the agent |
 | `tools/build-variant.mjs` | Builds the public (read-only) or private (sync) deployment dir |
+| `tools/fetch-covers.mjs` | Optional: caches SteamGridDB cover thumbnails in `data/covers.json` |
+| `tools/import-steam.mjs` | Optional: merges owned Steam games into the snapshot + writes `sheet-csv/Steam.csv` |
 | `sync-client.js` | Private build only: posts edits to the Worker |
 | `private/functions/api/changes.js` | Private build only: Pages Function write path (Access auth + Sheet title-check); copied to `dist-private/functions/` by the build tool |
 | `tools/worker.test.mjs` | Worker tests with a mocked Sheets API (`node --test`) |
