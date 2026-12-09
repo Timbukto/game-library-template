@@ -8,7 +8,7 @@
 #
 # Required Pages env vars / secrets on THIS project only (never in git):
 #   GOOGLE_SERVICE_ACCOUNT_JSON (secret) — Sheet editor service account
-#   SPREADSHEET_ID, ALLOWED_EMAIL=you@example.com, ALLOWED_PLATFORMS
+#   SPREADSHEET_ID, ALLOWED_EMAIL=editor@example.com, ALLOWED_PLATFORMS
 #   CF_ACCESS_AUD, CF_ACCESS_TEAM_DOMAIN
 name = "game-library-private"
 compatibility_date = "2025-01-01"

@@ -14,21 +14,28 @@
 // Response: { results: [ { platform, sheetRow, field, value, status,
 //                           message, readBack } ],
 //             snapshot, snapshotPendingRefresh, generatedAt, spreadsheetId }
-//   status: "ok" | "title-mismatch" | "invalid" | "error"
+//   status: "ok" | "title-mismatch" | "conflict" | "invalid" | "error"
 //
 // Safety contract (AGENT.md — preserve exactly): for each change, read
 // column A at that row first; write Tier (col D) or Status (col E) ONLY if
 // column A exactly equals expectedTitle; on mismatch write nothing for that
 // change and report it. After writing, read the target cell back and confirm.
-// Touch no other cells.
+// Touch no other cells. Changes may also carry expectedValue (the cell's
+// UI value when the edit was made): when present, the current cell must
+// still hold it or the change is refused as "conflict" and nothing is
+// written — this stops a stale browser replay from overwriting a newer
+// Sheet edit. Platform tabs are discovered from spreadsheet metadata
+// unless ALLOWED_PLATFORMS is set explicitly (the "Cover" tab is ignored).
 //
 // Auth: the private Pages project sits behind Cloudflare Zero Trust Access
 // allowing editor@example.com only (see SETUP.md). This function still checks
-// the Access identity itself: the Cf-Access-Authenticated-User-Email header
-// must match ALLOWED_EMAIL (default editor@example.com), and when the
-// CF_ACCESS_AUD + CF_ACCESS_TEAM_DOMAIN env vars are set (the deployed
-// setup), the Cf-Access-Jwt-Assertion RS256 JWT is verified against the
-// Access JWKS (aud + exp + email). No identity -> 403, nothing written.
+// the Access identity itself and FAILS CLOSED: CF_ACCESS_AUD +
+// CF_ACCESS_TEAM_DOMAIN must be set, the Cf-Access-Jwt-Assertion RS256 JWT
+// is verified against the Access JWKS (aud + exp + nbf + email), and the
+// JWT email, the Cf-Access-Authenticated-User-Email header, and
+// ALLOWED_EMAIL (default editor@example.com) must all match. The header-only
+// path exists only for local/testing behind ALLOW_HEADER_ONLY_AUTH=1.
+// No identity -> 403, nothing written.
 //
 // Secrets (Cloudflare Pages env vars / secrets on the PRIVATE project only —
 // never commit any of these to the repo):
@@ -109,16 +116,52 @@ function spreadsheetId(env) {
   return String(env.SPREADSHEET_ID || env.SHEET_ID || FALLBACK_SPREADSHEET_ID).trim();
 }
 
+// Platform tabs: an explicit ALLOWED_PLATFORMS env always wins. Otherwise
+// discover the spreadsheet's tabs from metadata (minus "Cover") so adding
+// a Sheet tab needs no code/env change; fall back to DEFAULT_PLATFORMS
+// only if discovery fails. Note deployed setups per SETUP.md set
+// ALLOWED_PLATFORMS explicitly — remove it there to get discovery.
+async function resolvePlatforms(env, token, fetchImpl) {
+  const raw = String(env.ALLOWED_PLATFORMS || "").trim();
+  if (raw) return raw.split(",").map((s) => s.trim()).filter(Boolean);
+  const id = spreadsheetId(env);
+  if (id && token) {
+    try {
+      const resp = await (fetchImpl || fetch)(
+        "https://sheets.googleapis.com/v4/spreadsheets/" +
+          encodeURIComponent(id) +
+          "?fields=sheets.properties.title",
+        { headers: { authorization: "Bearer " + token } },
+      );
+      if (resp.ok) {
+        const body = await resp.json().catch(() => ({}));
+        const titles = (body.sheets || [])
+          .map((s) => String((s.properties && s.properties.title) || "").trim())
+          .filter((t) => t && t.toLowerCase() !== "cover");
+        if (titles.length) return titles;
+      }
+    } catch {
+      // Fall through to the built-in defaults below.
+    }
+  }
+  return DEFAULT_PLATFORMS.slice();
+}
+
 // ---------- Cloudflare Access auth ----------
+const JWKS_TTL_MS = 10 * 60 * 1000;
 let jwksCache = null;
-async function fetchAccessJwks(teamDomain, fetchImpl) {
-  if (jwksCache && jwksCache.teamDomain === teamDomain) return jwksCache.keys;
+async function fetchAccessJwks(teamDomain, fetchImpl, force) {
+  const fresh =
+    jwksCache &&
+    jwksCache.teamDomain === teamDomain &&
+    Date.now() - jwksCache.fetchedAt < JWKS_TTL_MS;
+  if (fresh && !force) return jwksCache.keys;
   const resp = await (fetchImpl || fetch)(
     "https://" + teamDomain + "/cdn-cgi/access/certs",
   );
   if (!resp.ok) throw new Error("could not fetch Access JWKS (HTTP " + resp.status + ")");
   const jwks = await resp.json();
-  jwksCache = { teamDomain, keys: jwks.keys || [] };
+  jwksCache = { teamDomain, keys: jwks.keys || [], fetchedAt: Date.now() };
   return jwksCache.keys;
 }
 
@@ -127,8 +170,17 @@ export async function verifyAccessJwt(token, env, fetchImpl) {
   if (parts.length !== 3) throw new Error("malformed Access JWT");
   const header = JSON.parse(new TextDecoder().decode(b64urlDecode(parts[0])));
   const payload = JSON.parse(new TextDecoder().decode(b64urlDecode(parts[1])));
-  const keys = await fetchAccessJwks(String(env.CF_ACCESS_TEAM_DOMAIN), fetchImpl);
-  const jwk = keys.find((k) => k.kid === header.kid);
+  if (header.alg && header.alg !== "RS256") {
+    throw new Error("unexpected Access JWT alg " + JSON.stringify(header.alg));
+  }
+  const teamDomain = String(env.CF_ACCESS_TEAM_DOMAIN);
+  let keys = await fetchAccessJwks(teamDomain, fetchImpl, false);
+  let jwk = keys.find((k) => k.kid === header.kid);
+  if (!jwk) {
+    // Key rotation: refetch once before giving up on an unknown kid.
+    keys = await fetchAccessJwks(teamDomain, fetchImpl, true);
+    jwk = keys.find((k) => k.kid === header.kid);
+  }
   if (!jwk) throw new Error("no Access signing key matches kid " + JSON.stringify(header.kid));
   const key = await crypto.subtle.importKey(
     "jwk",
@@ -152,7 +204,12 @@ export async function verifyAccessJwt(token, env, fetchImpl) {
     : payload.aud === expectedAud;
   if (!audOk) throw new Error("Access JWT audience mismatch");
   const now = Math.floor(Date.now() / 1000);
-  if (payload.exp && payload.exp < now) throw new Error("Access JWT expired");
+  if (typeof payload.exp !== "number" || payload.exp < now) {
+    throw new Error("Access JWT expired or missing exp");
+  }
+  if (typeof payload.nbf === "number" && payload.nbf > now) {
+    throw new Error("Access JWT not yet valid");
+  }
   return payload;
 }
 
@@ -172,7 +229,17 @@ export async function authenticate(request, env, fetchImpl) {
   if (!email) {
     throw fail(403, "blocked: no Cloudflare Access identity (sign in with the allowed account first)");
   }
-  if (env.CF_ACCESS_AUD && env.CF_ACCESS_TEAM_DOMAIN) {
+  const headerOnlyDev = String(env.ALLOW_HEADER_ONLY_AUTH || "") === "1";
+  if (!headerOnlyDev) {
+    // Fail closed: without the JWT vars the email header alone is not
+    // trustworthy (it is only set by the Access edge; on any hostname
+    // not covered by an Access application it is client-spoofable).
+    if (!env.CF_ACCESS_AUD || !env.CF_ACCESS_TEAM_DOMAIN) {
+      throw fail(
+        403,
+        "blocked: CF_ACCESS_AUD/CF_ACCESS_TEAM_DOMAIN are not configured on this project",
+      );
+    }
     const token = request.headers.get("cf-access-jwt-assertion") || "";
     if (!token) throw fail(403, "blocked: missing Access JWT");
     let payload;
@@ -182,9 +249,12 @@ export async function authenticate(request, env, fetchImpl) {
       throw fail(403, "blocked: " + err.message);
     }
     const jwtEmail = String(payload.email || "").trim().toLowerCase();
-    if (jwtEmail && jwtEmail !== email) throw fail(403, "blocked: Access identity mismatch");
-  }
-  if (email !== allowed) {
+    if (!jwtEmail) throw fail(403, "blocked: Access JWT carries no email");
+    if (jwtEmail !== email) throw fail(403, "blocked: Access identity mismatch");
+    if (jwtEmail !== allowed) {
+      throw fail(403, "blocked: " + jwtEmail + " is not on the editor allowlist");
+    }
+  } else if (email !== allowed) {
     throw fail(403, "blocked: " + email + " is not on the editor allowlist");
   }
   return { email };
@@ -301,10 +371,14 @@ function normalizeStatus(rawStatus) {
   return "None";
 }
 
-async function refreshSnapshot(env, token, fetchImpl) {
+async function refreshSnapshot(env, token, fetchImpl, platformsOverride) {
   const games = [];
   const platforms = {};
-  for (const platform of allowedPlatforms(env)) {
+  const platformList =
+    platformsOverride && platformsOverride.length
+      ? platformsOverride
+      : allowedPlatforms(env);
+  for (const platform of platformList) {
     const rows = await sheetGetGrid(
       env, token, quoteSheetName(platform) + "!A1:E5000", fetchImpl,
     );
@@ -341,8 +415,17 @@ async function refreshSnapshot(env, token, fetchImpl) {
 }
 
 // ---------- change validation + the AGENT.md write-back ----------
-export function validateChange(change, env) {
-  const platforms = allowedPlatforms(env);
+function sheetValueForField(field, value) {
+  const rule = FIELD_RULES[field];
+  if (!rule) return value;
+  return rule.aliases[value] !== undefined ? rule.aliases[value] : value;
+}
+
+export function validateChange(change, env, platformsOverride) {
+  const platforms =
+    platformsOverride && platformsOverride.length
+      ? platformsOverride
+      : allowedPlatforms(env);
   if (!change || typeof change !== "object") return "change is not an object";
   if (!platforms.includes(change.platform)) {
     return "unknown platform " + JSON.stringify(change.platform);
@@ -365,22 +448,30 @@ export function validateChange(change, env) {
   if (!rule.values.includes(value)) {
     return "bad value " + JSON.stringify(change.value) + " for field " + change.field;
   }
+  if (change.expectedValue !== undefined) {
+    if (typeof change.expectedValue !== "string") {
+      return "bad expectedValue " + JSON.stringify(change.expectedValue) + " for field " + change.field;
+    }
+    const expected = sheetValueForField(change.field, change.expectedValue);
+    if (!rule.values.includes(expected)) {
+      return "bad expectedValue " + JSON.stringify(change.expectedValue) + " for field " + change.field;
+    }
+  }
   return null;
 }
 
 function sheetValueFor(change) {
-  const rule = FIELD_RULES[change.field];
-  return rule.aliases[change.value] !== undefined ? rule.aliases[change.value] : change.value;
+  return sheetValueForField(change.field, change.value);
 }
 
-async function applyChange(env, token, change, fetchImpl) {
+async function applyChange(env, token, change, fetchImpl, platforms) {
   const base = {
     platform: change.platform,
     sheetRow: change.sheetRow,
     field: change.field,
     value: sheetValueFor(change),
   };
-  const invalid = validateChange(change, env);
+  const invalid = validateChange(change, env, platforms);
   if (invalid) return { ...base, status: "invalid", message: invalid, readBack: null };
 
   const titleRange = quoteSheetName(change.platform) + "!A" + change.sheetRow;
@@ -400,6 +491,25 @@ async function applyChange(env, token, change, fetchImpl) {
         " — nothing was written. Rows may have moved; reload before retrying.",
       readBack: null,
     };
+  }
+  // 2b. Optimistic-concurrency: when the client recorded the cell's value
+  // at tap time, refuse if the cell has since changed (stale replay must
+  // not overwrite a newer Sheet edit). Title check guards row identity;
+  // this guards intent.
+  if (change.expectedValue !== undefined) {
+    const expectedSheet = sheetValueForField(change.field, change.expectedValue);
+    const currentValue = await sheetGet(env, token, targetRange, fetchImpl);
+    if (currentValue !== expectedSheet) {
+      return {
+        ...base,
+        status: "conflict",
+        message:
+          targetRange + " now holds " + JSON.stringify(currentValue) +
+          ", not the value at edit time " + JSON.stringify(expectedSheet) +
+          " — nothing was written. The Sheet was changed since this edit was made; reload the data and re-apply if still wanted.",
+        readBack: currentValue,
+      };
+    }
   }
   await sheetPut(env, token, targetRange, sheetValueFor(change), fetchImpl);
   // 3. Read the target cell back and confirm.
@@ -451,11 +561,24 @@ export async function handleChanges(request, env, fetchImpl) {
     return jsonResponse({ error: err.message }, 500);
   }
 
+  const platforms = await resolvePlatforms(env || {}, token, doFetch);
+
   const results = [];
   for (const change of changes) {
     try {
-      results.push(await applyChange(env || {}, token, change, doFetch));
+      const result = await applyChange(env || {}, token, change, doFetch, platforms);
+      if (result.status !== "ok") {
+        console.warn(
+          "change refused",
+          result.platform, result.sheetRow, result.field, result.status, result.message,
+        );
+      }
+      results.push(result);
     } catch (err) {
+      console.error(
+        "change error",
+        change && change.platform, change && change.sheetRow, change && change.field, err.message,
+      );
       results.push({
         platform: change && change.platform,
         sheetRow: change && change.sheetRow,
@@ -468,21 +591,31 @@ export async function handleChanges(request, env, fetchImpl) {
     }
   }
 
+  const anyOk = results.some((r) => r.status === "ok");
   let snapshot = null;
-  if (results.some((r) => r.status === "ok")) {
+  let snapshotError = null;
+  if (anyOk) {
     try {
-      snapshot = await refreshSnapshot(env || {}, token, doFetch);
-    } catch {
-      snapshot = null; // confirmed cell values still returned per-change
+      snapshot = await refreshSnapshot(env || {}, token, doFetch, platforms);
+    } catch (err) {
+      // Confirmed cell values are still returned per-change; flag that the
+      // committed snapshot is stale-waiting even though we have no fresh
+      // snapshot to hand back, so the UI/agent does not mistake this for
+      // "nothing pending".
+      snapshotError = err.message;
+      console.error("snapshot refresh failed after ok writes:", err.message);
     }
   }
 
   return jsonResponse({
     results,
     snapshot,
+    snapshotError,
     // The committed data/games.json is refreshed by the agent (AGENT.md
     // snapshot flow), not by this function. The UI must say so plainly.
-    snapshotPendingRefresh: snapshot !== null,
+    // True whenever anything was written to the Sheet, even if the fresh
+    // snapshot capture itself failed (see snapshotError).
+    snapshotPendingRefresh: anyOk,
     generatedAt: new Date().toISOString(),
     spreadsheetId: spreadsheetId(env || {}),
     editor: identity.email,
