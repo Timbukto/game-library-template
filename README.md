@@ -156,9 +156,7 @@ Sheet, accounts, or branding. Before deploying your copy:
 3. **Generate your snapshot** — "First run" above (agent or CSVs).
 4. **Host it** — next section / [SETUP.md](./SETUP.md).
 
-Repo owners sharing this code: consider enabling GitHub's
-**Template repository** toggle (Settings → General) so others can
-"Use this template" and start with a clean copy. Keep your own
+This repo is already a GitHub template — others can click "Use this template" and start with a clean copy. Keep your own
 deployment details (real Sheet ID in `config.js`, live URL, account
 names) out of docs you publish — that's exactly the split this repo
 now follows.
