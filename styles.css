@@ -23,6 +23,11 @@
   --shadow: 0 1px 2px rgba(16, 18, 22, 0.06), 0 8px 24px -18px rgba(16, 18, 22, 0.35);
   --radius: 10px;
 }
+/* Component classes set display (flex/inline-flex) in author styles,
+   which would otherwise override the UA [hidden] rule and keep
+   intended-hidden controls (Export/Import/Sheet link on the public
+   build) visible. The hidden attribute must always win. */
+[hidden] { display: none !important; }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #0e1013;

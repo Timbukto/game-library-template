@@ -10,8 +10,9 @@
 //
 // public (read-only — spec §3):
 //   - generated config.js: editMode "public", preferLiveSheet false,
-//     spreadsheetId "" (no live read). sheetUrl is kept so "Open the
-//     Sheet" still works (Tim accepted access requests trickling in).
+//     spreadsheetId "" and sheetUrl "" (no live read, and no "Open the
+//     Sheet" link — the public deployment exposes no path to the Sheet
+//     at all; the private build keeps its Sheet link).
 //   - data/games.json: notes removed from every game and
 //     meta.spreadsheetId / meta.sheetUrl stripped. The SOURCE snapshot
 //     (repo data/games.json) keeps everything — this is a derived
@@ -81,7 +82,7 @@ async function sourceConfig() {
 function generatedConfig(src, isPrivate) {
   const cfg = {
     spreadsheetId: isPrivate ? src.spreadsheetId : "",
-    sheetUrl: src.sheetUrl,
+    sheetUrl: isPrivate ? src.sheetUrl : "",
     libraryTitle: src.libraryTitle,
     libraryHandle: src.libraryHandle,
     preferLiveSheet: false,
