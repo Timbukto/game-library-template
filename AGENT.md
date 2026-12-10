@@ -329,15 +329,31 @@ There is no remove in the web UI (Phase 1 is edits-only).
 
 **Net-zero CRUD test (agent verification, d1):** to prove the
 insert/remove loop on a deployment, run this cycle and report
-counts only (before/after allocations + totals; redirect Wrangler
-output to files): record Steam/Xbox `MAX(sheet_row)` + total →
-single `db-insert` (Steam, title `ZZ TEST Single Insert Delete Me`)
-→ batch `db-insert --in` (two Xbox `ZZ TEST ...` titles, one
-Gud/Up next) → verify allocated rows + total +3 → remove all
-three with `db-remove` (expect 1 deletion + 0-row verification
-each) → verify original total and zero `ZZ TEST` rows → export
-to scratch (`db/export.json`) + validate/stats only. No git
-commits, no snapshot commit, no Sheet sync for a test cycle.
+counts only. Prereq: Wrangler logged in on this machine (or scoped
+`CLOUDFLARE_API_TOKEN` env) — if unavailable, stop and report;
+never ask for credentials in chat. Database name: from
+`wrangler.private.toml` (`database_name`, live deployment:
+`game-library`). Redirect every Wrangler output to a file and
+print only parsed counts. Steps: (1) record before — `SELECT
+platform, MAX(sheet_row), COUNT(*) FROM games WHERE platform IN
+('Steam','Xbox') GROUP BY platform` + total count; (2) single —
+`node tools/db-insert.mjs --platform Steam --title "ZZ TEST Single
+Insert Delete Me" --notes probe --out db/add.sql`, apply with
+`wrangler d1 execute <db> --remote --file=db/add.sql`, SELECT the
+row (expect allocated at previous MAX+1); (3) batch —
+`tools/db-insert.mjs --in <scratch json>` with two Xbox `ZZ TEST`
+titles (second Gud/Up next), one apply, SELECT both (sequential
+allocation); (4) verify total +3; (5) remove all three with
+`tools/db-remove.mjs` (platform+allocated row+exact title from
+step results), one apply each — expect exactly 1 deletion +
+0-row verification SELECT per file; (6) verify original total
+and zero `ZZ TEST` rows; (7) export scratch only: Wrangler
+`--json` SELECT → `db/export.json`, `tools/sql-to-json.mjs --in
+db/export.json --out db/export-check.json`, then
+`games-cli validate/stats --file db/export-check.json`. No git
+commits, never overwrite/commit `data/games.json` for a test,
+no Sheet sync. Report: before/after allocations + totals,
+pass/fail per step.
 
 ## Optional cover art and Steam import
 
