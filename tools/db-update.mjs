@@ -2,13 +2,13 @@
 // Generate guarded UPDATE(s) for game fields in the D1/SQLite
 // backend (db/schema.sql) — the agent-side counterpart of the
 // private Worker's tap path, for tier/status/notes/date changes
-// made outside the web UI. Every UPDATE is title-guarded exactly
-// like the Worker write-back contract (AGENT.md): pinned by
-// platform + sheet_row + exact title, plus the expected current
-// value when given, so a moved/stale row updates 0 rows instead
-// of corrupting another game. Title renames are deliberately NOT
-// supported here (the title is the guard; rename via SQL/agent
-// flow with its own verification, then export-refresh):
+// and title renames made outside the web UI. Every UPDATE is
+// title-guarded exactly like the Worker write-back contract
+// (AGENT.md): pinned by platform + sheet_row + exact title, plus
+// the expected current value when given, so a moved/stale row
+// updates 0 rows instead of corrupting another game. Renames use
+// --new-title: the OLD title remains the WHERE guard while SET
+// writes the new one (may combine with a --field update):
 //
 //   node tools/db-update.mjs --platform Steam --sheet-row 2 \
 //     --title "Hades" --field tier --value Gud \
@@ -25,10 +25,10 @@
 // of the app emits — an Export-changes file ({changes:[...]}), a
 // pending-writebacks file ({writebacks:[...]}), or a plain array
 // of {platform, sheetRow|sheet_row, title|expectedTitle, field,
-// value, expectedValue} / {tier, status, notes, dateAcquired,
-// expectedTier, expectedStatus, ...} items — and emits one
-// guarded UPDATE (+ verify SELECT) per item in a single file.
-// Zero dependencies; Node >= 18.
+// value, expectedValue, newTitle} / {tier, status, notes,
+// dateAcquired, expectedTier, expectedStatus, newTitle, ...}
+// items — and emits one guarded UPDATE (+ verify SELECT) per
+// item in a single file. Zero dependencies; Node >= 18.
 
 import { readFile, writeFile } from "node:fs/promises";
 
@@ -43,7 +43,8 @@ const inFile = arg("--in", "");
 const TIERS = new Set(["Gud", "Slop", "Unrated"]);
 const STATUSES = new Set(["None", "Up next", "Playing", "Played", "Replay"]);
 const FIELDS = ["tier", "status", "notes", "date_acquired"];
-const USAGE = 'usage: node tools/db-update.mjs --platform <P> --sheet-row <N> --title <Exact> --field <tier|status|notes|date_acquired> --value <V> [--expected-value <V>] [--out file.sql]  |  --in <changes.json> [--out file.sql]';
+const SET_ORDER = ["title", ...FIELDS];
+const USAGE = 'usage: node tools/db-update.mjs --platform <P> --sheet-row <N> --title <Exact> (--field <tier|status|notes|date_acquired> --value <V> [--expected-value <V>] | --new-title <New>) [--out file.sql]  |  --in <changes.json> [--out file.sql]';
 
 function canonical(field, value) {
   if (field === "notes" || field === "date_acquired") return String(value ?? "");
@@ -67,10 +68,13 @@ function normalizeItem(raw) {
     sets: {},
     expected: {},
   };
-  if (raw?.field !== undefined) {
+  if (raw?.field !== undefined && raw?.value !== undefined) {
     const f = String(raw.field);
     it.sets[f] = raw.value;
     if (raw.expectedValue !== undefined) it.expected[f] = raw.expectedValue;
+  }
+  if (raw?.newTitle !== undefined || raw?.new_title !== undefined) {
+    it.sets.title = String(raw.newTitle ?? raw.new_title).trim();
   }
   for (const f of FIELDS) {
     if (raw?.[f] !== undefined) it.sets[f] = raw[f];
@@ -103,12 +107,18 @@ if (inFile) {
   items = rawItems.map(normalizeItem);
 } else {
   const field = String(arg("--field", "")).trim();
-  if (!FIELDS.includes(field)) {
+  const hasNewTitle = args.includes("--new-title");
+  if (field && !FIELDS.includes(field)) {
     console.error(`bad --field ${JSON.stringify(field)} (expected ${FIELDS.join("|")})`);
     console.error(USAGE);
     process.exit(2);
   }
-  if (!args.includes("--value")) {
+  if (!field && !hasNewTitle) {
+    console.error("missing --field (or pass --new-title for a rename-only update)");
+    console.error(USAGE);
+    process.exit(2);
+  }
+  if (field && !args.includes("--value")) {
     console.error("missing --value (pass --value \"\" to clear the field)");
     console.error(USAGE);
     process.exit(2);
@@ -117,9 +127,10 @@ if (inFile) {
     platform: arg("--platform", ""),
     sheet_row: arg("--sheet-row", ""),
     title: arg("--title", ""),
-    field,
-    value: arg("--value", ""),
+    field: field || undefined,
+    value: args.includes("--value") ? arg("--value", "") : undefined,
     expectedValue: args.includes("--expected-value") ? arg("--expected-value", "") : undefined,
+    newTitle: hasNewTitle ? arg("--new-title", "") : undefined,
   });
   items = [it];
 }
@@ -142,13 +153,23 @@ for (const it of items) {
       validateEnum(f, it.expected[f], "expected-" + f, it);
     }
   }
+  if (it.sets.title !== undefined) {
+    if (!it.sets.title) {
+      console.error(`✗ ${it.platform} row ${it.sheetRow}: --new-title must be non-empty`);
+      process.exit(2);
+    }
+    if (it.sets.title === it.title) {
+      console.error(`✗ ${it.platform} row ${it.sheetRow}: --new-title must differ from --title ${JSON.stringify(it.title)}`);
+      process.exit(2);
+    }
+  }
 }
 
 function sqlString(value) {
   return "'" + String(value ?? "").replaceAll("'", "''") + "'";
 }
 function updateSql(it) {
-  const present = FIELDS.filter((f) => it.sets[f] !== undefined);
+  const present = SET_ORDER.filter((f) => it.sets[f] !== undefined);
   const sets = present.map((f) => `${f} = ${sqlString(it.sets[f])}`);
   sets.push("version = version + 1", "updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')");
   let where =
@@ -159,7 +180,7 @@ function updateSql(it) {
     if (it.expected[f] !== undefined) where += ` AND ${f} = ${sqlString(it.expected[f])}`;
   }
   return "UPDATE games SET " + sets.join(", ") + " WHERE " + where + ";\n" +
-    "SELECT platform, sheet_row, title, " + [...present, "version"].join(", ") +
+    "SELECT platform, sheet_row, title, " + [...present.filter((f) => f !== "title"), "version"].join(", ") +
     " FROM games WHERE platform = " + sqlString(it.platform) +
     " AND sheet_row = " + String(it.sheetRow) + ";";
 }
