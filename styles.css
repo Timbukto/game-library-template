@@ -508,6 +508,7 @@ h1 .handle { color: var(--accent-ink); }
 .dotmenu .divider { margin: 4px 0; border-top: 1px solid var(--border); }
 
 
+.menuicon { display: inline-flex; align-items: center; justify-content: center; width: 16px; flex: none; }
 #repoCredit { font-size: 11px; color: var(--faint); margin-top: 28px; }
 #repoCredit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 #repoCredit a:hover { opacity: 0.8; }
