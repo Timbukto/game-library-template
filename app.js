@@ -1458,43 +1458,32 @@
     }
   })();
   renderLegends();
-  (function applyModeHelp() {
-    var el = document.getElementById("footerHelp");
-    if (!el) return;
-    if (isPublic()) {
-      el.textContent =
-        "This public copy is read-only: dots, tiers, and counts reflect the latest published snapshot of " + STORE_THE + ". " +
-        "A long title stays on one line — tap it to scroll and read the full name.";
-    } else if (isSync()) {
-      el.textContent =
-        "Tap a game\u2019s dot to open its menu: pick a status — or No status to clear it — or mark it Gud to keep it, or Slop to file it as Slop. " +
-        "Edits save straight to " + STORE_THE + " (each row shows saving / saved / not saved). If saving fails, the edit stays pending in this browser and retries automatically on reload or reconnect — or use Retry pending, Discard pending, or Export changes above. " +
-        "A long title stays on one line — tap it to scroll and read the full name.";
-    }
-    if (isPublic()) {
-      // Optional footer credit to the GitHub repos (config.js
-      // repoUrl/templateRepoUrl; blank or non-GitHub values hide it,
-      // so forks are never forced to link upstream).
-      var credit = document.getElementById("repoCredit");
-      var links = [
-        [CONFIG.repoUrl, "deployment repo"],
-        [CONFIG.templateRepoUrl, "template repo"],
-      ].filter(function (pair) {
-        return /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(pair[0] || "");
+  // Public-build credit line to the GitHub repos (config.js
+  // repoUrl/templateRepoUrl; blank or non-GitHub values hide it,
+  // so forks are never forced to link upstream). No other footer
+  // help text: the legend above the list and contextual notices
+  // explain the UI where it's needed.
+  (function repoCreditInit() {
+    if (!isPublic()) return;
+    var credit = document.getElementById("repoCredit");
+    var links = [
+      [CONFIG.repoUrl, "deployment repo"],
+      [CONFIG.templateRepoUrl, "template repo"],
+    ].filter(function (pair) {
+      return /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(pair[0] || "");
+    });
+    if (credit && links.length) {
+      credit.appendChild(document.createTextNode("Code: "));
+      links.forEach(function (pair, i) {
+        if (i) credit.appendChild(document.createTextNode(" \u00b7 "));
+        var a = document.createElement("a");
+        a.href = pair[0];
+        a.target = "_blank";
+        a.rel = "noreferrer";
+        a.textContent = pair[1];
+        credit.appendChild(a);
       });
-      if (credit && links.length) {
-        credit.appendChild(document.createTextNode("Code: "));
-        links.forEach(function (pair, i) {
-          if (i) credit.appendChild(document.createTextNode(" · "));
-          var a = document.createElement("a");
-          a.href = pair[0];
-          a.target = "_blank";
-          a.rel = "noreferrer";
-          a.textContent = pair[1];
-          credit.appendChild(a);
-        });
-        credit.hidden = false;
-      }
+      credit.hidden = false;
     }
   })();
   renderAll();

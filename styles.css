@@ -521,17 +521,7 @@ h1 .handle { color: var(--accent-ink); }
 .dotmenu .tierdot.slop { background: var(--slop-ink); }
 .dotmenu .tierdot.none { background: none; }
 
-footer {
-  margin-top: 40px;
-  display: grid;
-  gap: 10px;
-  border-top: 1px solid var(--border);
-  padding-top: 16px;
-  font-size: 13px;
-  color: var(--faint);
-}
-footer p { margin: 0; line-height: 1.55; }
-#repoCredit { font-size: 11px; margin-top: -6px; }
+#repoCredit { font-size: 11px; color: var(--faint); margin-top: 28px; }
 #repoCredit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 #repoCredit a:hover { opacity: 0.8; }
 .sr-only {
