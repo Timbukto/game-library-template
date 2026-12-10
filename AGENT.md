@@ -297,7 +297,8 @@ pending browser-local changes (they're keyed by platform + row). If
 rows must move, refresh the snapshot afterwards and warn that pending
 exports from browsers should be regenerated. **D1:** `INSERT` with
 `sheet_row = (SELECT COALESCE(MAX(sheet_row), 1) + 1 FROM games WHERE
-platform = '<platform>')` in the same statement — never reuse a row
+platform = '<platform>')` and `updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`
+in the same statement — never reuse a row
 number, and never re-apply a full `db/seed.sql` to a non-empty
 database (`INSERT OR REPLACE` would reset `version`/`id`); the seed
 tool is for initial population of an empty database only.
@@ -406,7 +407,8 @@ regenerated, never with real library data) when:
 - purchases have been cataloged (same day, so the snapshot stays a
   trustworthy dedupe index);
 - before a shopping/dedupe session, if the Sheet may have changed
-  since `meta.generatedAt`;
+  since `meta.generatedAt` (on d1: always export first — see
+  "Shopping dedupe" below);
 - after manual bulk Sheet edits — especially row moves/deletes
   (refresh afterwards, and warn that pending browser exports should
   be regenerated: pending entries are keyed by platform + row);
@@ -428,6 +430,11 @@ probe (below) in the PR/diff report, and never claim "Sheet unchanged
 since capture" solely from `generatedAt`. If Drive read scope becomes
 available, storing a `sheetModifiedAt` and comparing
 `sheetModifiedAt > generatedAt` would make staleness machine-checkable.
+On the d1 backend staleness *is* machine-checkable:
+`SELECT COALESCE(MAX(updated_at),'') FROM games` vs
+`meta.generatedAt` (agent INSERTs/UPDATEs must stamp `updated_at`,
+see cataloging) — but the export-before-shopping rule above makes
+the check a formality there.
 
 **Probe safety (Worker capture).** The idempotent same-value probe is
 a real, title-checked write of the *deployed* value. Choose a
@@ -439,7 +446,12 @@ was just changed in the Sheet, the probe would revert it — disclosure
 lets the user spot and restore it.
 
 **Shopping dedupe.** Before the user buys: refresh first if the
-snapshot may be stale (above). Grep/`games-cli search` the snapshot
+snapshot may be stale (above) — on the **d1 backend always export
+first** (Wrangler + `tools/sql-to-json.mjs`, D1 refresh above):
+the snapshot is only a mirror there and can lag D1 edits, and a
+stale dedupe index risks a duplicate purchase. The export is
+machine-to-machine (report counts only, never dump rows into
+context), then grep the fresh snapshot. Grep/`games-cli search` the snapshot
 first (local, title lines only — never dump the library into
 context): exact title on the intended platform, then variants
 (punctuation/accents stripped, e.g. Pokémon→pokemon; edition words
