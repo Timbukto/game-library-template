@@ -307,7 +307,10 @@ remains one env var) until you delete it yourself.
     `wrangler d1 execute <database-name> --remote --file=db/add.sql`,
     then export-refreshes the snapshot (`tools/sql-to-json.mjs`).
     Do not append to the Sheet by hand in d1 mode — it's downstream
-    now; use step 9's mirror if you want it current.
+    now; use step 9's mirror if you want it current. Removing a
+    game works the same way in reverse: `tools/db-remove.mjs
+    --platform .. --sheet-row .. --title ..` generates a guarded
+    DELETE (platform+row+exact title), apply + export-refresh.
 11. **From your phone (GitHub Actions, no agent):** two manual
     workflows ship in `.github/workflows/` — **D1 Catalog (phone)**
     (form: platform/title/date/notes/tier/status → INSERT → export
