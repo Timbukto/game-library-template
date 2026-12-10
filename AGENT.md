@@ -160,9 +160,12 @@ D→`tier`, E→`status`, and translate values: `""` ↔ `Unrated`/`None`.)
    With no `expectedValue` in the change, drop the last AND term (title
    guard only), mirroring the Worker. Never blind-UPDATE by id/row
    without the title (and expected-value) terms. Prefer generating
-   these with `tools/db-update.mjs` (single flags, or `--in` batch
-   mode straight from an Export-changes/pending-writebacks file)
-   over hand-written SQL, then apply + export-refresh as above.
+   these with `tools/db-update.mjs` (`--field tier|status|notes|
+   date_acquired --value <new>` single-field updates, or `--in`
+   batch mode straight from an Export-changes/pending-writebacks
+   file) over hand-written SQL, then apply + export-refresh as
+   above. Title renames are not supported by db-update (the title
+   is the guard) — rename via a separately verified SQL/agent flow.
 
 When you edit the snapshot locally with `games-cli.mjs set-tier` /
 `set-status`, it records the pending write-back for you — apply it in
@@ -346,11 +349,15 @@ Insert Delete Me" --notes probe --out db/add.sql`, apply with
 row (expect allocated at previous MAX+1); (3) batch —
 `tools/db-insert.mjs --in <scratch json>` with two Xbox `ZZ TEST`
 titles (second Gud/Up next), one apply, SELECT both (sequential
-allocation); (4) verify total +3; (5) remove all three with
+allocation); (4) verify total +3; (5) update — `tools/db-update.mjs
+--platform Steam --sheet-row <allocated> --title "ZZ TEST Single
+Insert Delete Me" --field status --value Playing
+--expected-value None`, apply, SELECT (expect status Playing,
+version bumped, exactly 1 row changed); (6) remove all three with
 `tools/db-remove.mjs` (platform+allocated row+exact title from
 step results), one apply each — expect exactly 1 deletion +
-0-row verification SELECT per file; (6) verify original total
-and zero `ZZ TEST` rows; (7) export scratch only: Wrangler
+0-row verification SELECT per file; (7) verify original total
+and zero `ZZ TEST` rows; (8) export scratch only: Wrangler
 `--json` SELECT → `db/export.json`, `tools/sql-to-json.mjs --in
 db/export.json --out db/export-check.json`, then
 `games-cli validate/stats --file db/export-check.json`. No git
