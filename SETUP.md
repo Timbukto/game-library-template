@@ -327,7 +327,11 @@ remains one env var) until you delete it yourself.
     you run it from — you triggered it, that is the approval;
     the workflow validates the snapshot before committing. The
     agent does not need private-site login for any of this; its
-    laptop path is the same Wrangler credential (step 2).                    
+    laptop path is the same Wrangler credential (step 2). The
+    template ships dispatch-only (no daily schedule): add
+    `schedule: - cron: "0 9 * * *"` under `on:` in
+    `d1-export.yml` once your own repo has the token/variable set
+    if you want automatic daily snapshots.                    
 
 ## Optional later
 

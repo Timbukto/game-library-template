@@ -6,13 +6,15 @@ name: D1 Export Snapshot (remote)
 # data/games.json, validates, and commits to the branch you ran it
 # from (choose main). Zero agent tokens. Requires repo secret
 # CLOUDFLARE_API_TOKEN (scoped D1 edit) and repo variable
-# CLOUDFLARE_ACCOUNT_ID — see SETUP.md Step G.11. Also runs daily
-# 09:00 UTC on schedule (database defaults to game-library there;
-# forks that don't use D1 should disable/delete this workflow).
+# CLOUDFLARE_ACCOUNT_ID — see SETUP.md Step G.11. No schedule is
+# shipped in the template: daily runs only make sense in a live
+# deployment that configured its own secrets (forks that don't use
+# D1 should disable/delete this workflow). To run it daily, add
+# under `on:`:  schedule: - cron: "0 9 * * *"  (09:00 UTC) — the
+# export step's DATABASE already falls back to 'game-library' for
+# scheduled runs, which carry no dispatch inputs.
 
 on:
-  schedule:
-    - cron: "0 9 * * *"
   workflow_dispatch:
     inputs:
       database:
