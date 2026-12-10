@@ -51,3 +51,14 @@ The token-light rules and the full contract live in AGENT.md.
 **Sheet or SQL?** The default backend is the Sheet above — familiar, clickable, and all the manual paths work. If you'd rather own a real database, set `backend: "d1"`: private taps become single atomic SQL updates, the public site reads live from D1 through a read-only endpoint (notes stripped server-side; static snapshot as fallback), and an optional one-way D1 → Sheet mirror can keep a spreadsheet copy for spreadsheet-minded humans. Sheets folks keep the default either way — see SETUP.md Step G.
 
 Free to run, MIT to share — see [LICENSE](./LICENSE). This template ships with blank config and a 6-game example dataset — none of the demo library's data or accounts.
+
+## Help, feedback & reporting issues
+
+Stuck on a setup step, hit a bug, or have an idea to make the kit easier?
+Please open an issue on the [template repo](https://github.com/Timbukto/game-library-template/issues/new/choose) — that's the public front door for kit feedback (bugs, setup help, suggestions). A few things that make reports actionable:
+
+- Run `node tools/setup-doctor.mjs` first and paste its output for setup/hosting problems — it lists exactly what's missing and never prints secret values (scan it before pasting anyway).
+- Say which step you're on (e.g. "SETUP Step C"), your backend (`sheets`/`d1`), hosting, and browser/Node version.
+- **Never paste secrets** — no API tokens, passwords, `.env` contents, Google service-account JSON/private keys, spreadsheet IDs, or personal emails. If one was exposed, rotate/revoke it first. For a suspected security issue (credentials/access control), don't post details publicly — contact the [repo owner](https://github.com/Timbukto) through GitHub instead.
+
+Your own deployment's data questions (a wrong tier on your site, say) belong with your agent and your fork — upstream issues are for the kit itself.

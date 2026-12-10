@@ -1,0 +1,54 @@
+name: Setup help
+description: Stuck during install — tell us the step and the doctor output
+title: "[Setup]: "
+labels: ["setup question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **First:** run `node tools/setup-doctor.mjs` in your repo folder and
+        paste its output below — it names the exact failing check and the
+        next step, and never prints secret values.
+
+        **Never paste secrets here** — no API tokens, passwords, `.env`
+        contents, Google service-account JSON/private keys, spreadsheet IDs,
+        Access audience tags, or personal email addresses. If a secret was
+        exposed anywhere, rotate/revoke it first.
+  - type: input
+    id: step
+    attributes:
+      label: Which step are you on?
+      placeholder: "e.g. SETUP.md Part 2, Step C, Step G.2 — or walkthrough Step 5"
+      validations:
+        required: true
+  - type: textarea
+    id: stuck
+    attributes:
+      label: Where exactly are you stuck?
+      description: What the screen/instructions say vs. what happens when you follow them.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Setup doctor output
+      description: Output of `node tools/setup-doctor.mjs` (safe by design — key names only; scan before pasting).
+      render: text
+      validations:
+        required: true
+  - type: input
+    id: backend
+    attributes:
+      label: Backend and hosting
+      placeholder: "sheets or d1; Cloudflare Pages / Netlify / GitHub Pages / local; Node version"
+  - type: textarea
+    id: tried
+    attributes:
+      label: What have you already tried?
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I removed all tokens, passwords, keys, `.env` contents, spreadsheet IDs, and personal email addresses from this report.
+          required: true

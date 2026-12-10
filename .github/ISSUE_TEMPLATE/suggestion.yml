@@ -1,0 +1,24 @@
+name: Suggestion / feedback
+description: Ideas to make the kit easier, faster, or more agent-friendly
+title: "[Suggestion]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What should change or exist?
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem it solves
+      description: Which step or moment is painful today (setup, hosting, secrets, daily upkeep…)?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Anything specific in mind? (optional)
+      description: Commands, doc wording, naming — rough is fine.

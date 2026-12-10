@@ -15,8 +15,10 @@ sign-ups so the sessions don't get mixed up).
 > steps in order, tailored to your backend choice, with exact
 > commands and settings URLs. Read-only; `--json` for agents. It
 > cannot create accounts or tokens for you — those browser/OAuth
-> steps stay manual by design (see the automation audit in the
-> commit history / PR description).
+> steps stay manual by design. If a ✗/! check or a later step
+> sticks, paste the doctor output into a
+> [setup-help issue](https://github.com/Timbukto/game-library-template/issues/new/choose)
+> — see "Still stuck?" under Troubleshooting.
 
 ---
 
@@ -375,10 +377,25 @@ remains one env var) until you delete it yourself.
   it would attach to *both* projects), and the private
   build-variant copy also writes `./functions/` during its build.
   Verify per deployment: project → deployment → **Functions** tab
-  (private must list `/api/changes`; public must list none).
+  (private must list `/api/changes`; public must list none — except a
+  D1 public build, which legitimately lists only `/api/games`).
 - **Output directory greyed out in a Pages project's Settings:**
   the project was created while a `wrangler.toml` with
   `pages_build_output_dir` existed (or still has a stale preview
   wrangler hash). Remove the root `wrangler.toml`, let one
   production *and* one preview deployment run on the new code,
   then the field unlocks.
+
+### Still stuck?
+
+1. Run `node tools/setup-doctor.mjs` (or `--json` for your agent) and note
+   which check fails — it usually names the fix and the next step.
+2. Open a [setup-help issue](https://github.com/Timbukto/game-library-template/issues/new/choose)
+   on the template repo: give the step number (e.g. "Step C"), your backend
+   (`sheets`/`d1`), hosting, and the doctor output.
+3. **Never paste secrets** — no tokens, passwords, `.env` contents, Google
+   service-account JSON/private keys, spreadsheet IDs, Access audience
+   tags, or personal emails. If a secret was exposed, rotate/revoke it
+   first. For a suspected security issue, contact the
+   [repo owner](https://github.com/Timbukto) privately on GitHub instead
+   of posting details publicly.

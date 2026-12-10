@@ -12,6 +12,23 @@ the backend from `config.js` (`backend`, default `"sheets"` when
 absent) — the private Worker's env `BACKEND` must match it, and its
 responses carry the authoritative `backend` field.
 
+## Helping a human set up fresh
+
+- Run `node tools/setup-doctor.mjs --json` first; work from its
+  checks/next-steps instead of asking the user to describe their
+  machine. It is read-only and never prints secret values.
+- The user creates accounts, completes OAuth/sign-in, enables 2FA,
+  creates tokens/keys, and pastes secrets into dashboards themselves.
+  **Never ask them to paste passwords, tokens, `.env` contents, or
+  service-account keys into chat** — guide them to the exact settings
+  page (doctor output includes URLs) and have them confirm done/not-done.
+- Don't create test accounts, deployments, databases, or a second
+  library to "try" setup unless the user explicitly asks.
+- Kit bugs/setup friction → point the user at
+  <https://github.com/Timbukto/game-library-template/issues/new/choose>
+  (doctor output + step number, secrets redacted). Fork/deployment-specific
+  data problems stay with the user's own repo/agent.
+
 ## Source Sheet (sheets backend)
 - Identify the Sheet from `config.js` (`spreadsheetId`) or, if blank,
   from `data/games.json` `meta.spreadsheetId`, or ask the user / find
