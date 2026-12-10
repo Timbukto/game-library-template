@@ -222,7 +222,10 @@ remains one env var) until you delete it yourself.
    logged in: `wrangler d1 create game-library`. Note its database
    ID if you use the Wrangler-CLI path in step 3.
 2. **Schema + seed** (from this repo folder; `wrangler` must be
-   logged in as the account that owns the database):
+   logged in as the account that owns the database — a scoped
+   `CLOUDFLARE_API_TOKEN` with D1 edit on this account also works
+   and is narrower than a full login; either credential lives only
+   on this machine, never in git):
 
    ```
    node tools/json-to-sql.mjs --in data/games.json --out db/seed.sql
