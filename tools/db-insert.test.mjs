@@ -62,6 +62,31 @@ test("escapes apostrophes; explicit tier/status/date/notes land intact", () => {
   assert.equal(row.sheet_row, 2, "first row of a new platform allocates row 2");
 });
 
+test("batch --in mode: one file, sequential allocation, all-or-nothing validation", () => {
+  const sqlite = seededDb();
+  const batchPath = path.join(tmp, "batch.json");
+  fs.writeFileSync(batchPath, JSON.stringify([
+    { platform: "Steam", title: "Bundle One" },
+    { platform: "Steam", title: "Bundle Two", tier: "Gud", status: "Up next" },
+  ]));
+  const out = path.join(tmp, "batch.sql");
+  execFileSync(node, [path.join(root, "tools/db-insert.mjs"), "--in", batchPath, "--out", out], { cwd: root });
+  sqlite.exec(fs.readFileSync(out, "utf8"));
+  const rows = sqlite.prepare("SELECT sheet_row, title FROM games WHERE platform='Steam' ORDER BY sheet_row").all();
+  assert.deepEqual(rows.map((r) => r.sheet_row), [2, 3, 4], "batch rows allocate sequentially");
+  // One bad item poisons the whole batch (no partial file applied).
+  fs.writeFileSync(batchPath, JSON.stringify([
+    { platform: "Steam", title: "Fine" },
+    { platform: "Steam", title: "Bad", tier: "Legendary" },
+  ]));
+  const badOut = path.join(tmp, "bad.sql");
+  assert.throws(() => execFileSync(
+    node, [path.join(root, "tools/db-insert.mjs"), "--in", batchPath, "--out", badOut],
+    { cwd: root, stdio: "pipe" },
+  ));
+  assert.ok(!fs.existsSync(badOut));
+});
+
 test("invalid input exits nonzero without writing SQL", () => {
   for (const args of [
     ["--platform", "Steam"],

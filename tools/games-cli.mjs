@@ -2,7 +2,7 @@
 // Agent-facing CLI for the standalone Game Library snapshot.
 //
 //   node tools/games-cli.mjs stats [--file data/games.json]
-//   node tools/games-cli.mjs search <query> [--platform Steam] [--file ...]
+//   node tools/games-cli.mjs search <query> [--platform Steam] [--limit N] [--file ...]
 //   node tools/games-cli.mjs validate [--file ...]
 //   node tools/games-cli.mjs set-tier Gud --platform Steam --row 12 [--file ...] [--writebacks data/pending-writebacks.json]
 //   node tools/games-cli.mjs set-tier Gud --platform Steam --title "Hades" [...]
@@ -174,9 +174,12 @@ async function main() {
       (fq && fold(g.title).includes(fq)) &&
       (!platform || g.platform === platform));
     console.log(`${hits.length} match(es) for "${query}"${platform ? ` on ${platform}` : ""}:`);
-    for (const g of hits) {
+    const limitRaw = opt("--limit");
+    const limit = limitRaw === undefined ? Infinity : Math.max(0, Number(limitRaw) || 0);
+    for (const g of hits.slice(0, limit)) {
       console.log(`  [${g.platform} row ${g.sheetRow}] ${g.title}${g.dateAcquired ? ` (${g.dateAcquired})` : ""} — ${g.tier}${g.status !== "None" ? `, ${g.status}` : ""}`);
     }
+    if (hits.length > limit) console.log(`  … +${hits.length - limit} more (raise --limit)`);
     return;
   }
 
