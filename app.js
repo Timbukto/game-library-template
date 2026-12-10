@@ -1321,10 +1321,44 @@
     };
   }
 
+  // D1 backend: the deployment's Pages Function serves the live
+  // database at /api/games (public build: notes stripped
+  // server-side; private build: Access-gated, notes included).
+  // Any failure falls through to the static snapshot below.
+  async function loadDataFromD1() {
+    var controller =
+      typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = controller
+      ? setTimeout(function () { controller.abort(); }, 10000)
+      : null;
+    try {
+      var resp = await fetch("/api/games", {
+        cache: "no-store",
+        signal: controller ? controller.signal : undefined,
+      });
+      if (!resp.ok) throw new Error("HTTP " + resp.status + " loading /api/games");
+      var doc = await resp.json();
+      if (!doc || !Array.isArray(doc.games)) throw new Error("/api/games is not a games snapshot (no games array)");
+      adoptDoc(doc, false);
+      setNotice(null, true);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   async function loadData() {
     setNotice(null, true);
     var params = new URLSearchParams(window.location.search);
-    var wantLive = !isPublic() && (CONFIG.preferLiveSheet || params.get("live") === "1");
+    if (BACKEND === "d1" && !params.get("data")) {
+      try {
+        await loadDataFromD1();
+        return;
+      } catch (err) {
+        // Static snapshot below is the fallback (also the offline path).
+        if (window.console && console.warn) console.warn("D1 live read failed, using static snapshot:", err && err.message);
+      }
+    }
+    var wantLive = BACKEND !== "d1" && !isPublic() && (CONFIG.preferLiveSheet || params.get("live") === "1");
     if (wantLive) {
       try {
         var doc = await loadLiveSheet();

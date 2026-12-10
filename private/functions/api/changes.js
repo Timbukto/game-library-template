@@ -125,7 +125,7 @@ function allowedPlatforms(env) {
   if (raw) return raw.split(",").map((s) => s.trim()).filter(Boolean);
   return DEFAULT_PLATFORMS.slice();
 }
-function spreadsheetId(env) {
+export function spreadsheetId(env) {
   return String(env.SPREADSHEET_ID || env.SHEET_ID || FALLBACK_SPREADSHEET_ID).trim();
 }
 
@@ -274,7 +274,7 @@ export async function authenticate(request, env, fetchImpl) {
 }
 
 // ---------- Google Sheets API (service account) ----------
-async function getAccessToken(env, fetchImpl) {
+export async function getAccessToken(env, fetchImpl) {
   const doFetch = fetchImpl || fetch;
   let sa;
   try {

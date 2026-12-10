@@ -17,8 +17,14 @@
 //     meta.spreadsheetId / meta.sheetUrl stripped. The SOURCE snapshot
 //     (repo data/games.json) keeps everything — this is a derived
 //     artifact, and games-cli/agent workflows keep using the source.
-//   - NO sync-client.js and NO functions/ directory: no write API is
-//     reachable from the public deployment at all. app.js still contains
+//   - NO sync-client.js and (sheets backend) NO functions/ directory:
+//     no write API is reachable from the public deployment at all.
+//     With --backend d1 the public build instead ships exactly one
+//     read-only Function (public/functions/api/games.js: GET-only
+//     SELECT with the notes column never selected) so the public
+//     site reads live D1 data, falling back to the static snapshot.
+//     The write endpoint and sync client still never ship publicly.
+//     app.js still contains
 //     a dormant sync branch, but it is unreachable here (editMode
 //     "public": no dot buttons, applyLocalChange returns early, and the
 //     __glSync function itself only exists in the private build). The
@@ -121,7 +127,7 @@ function generatedConfig(src, isPrivate) {
     libraryHandle: src.libraryHandle,
     preferLiveSheet: false,
     liveTabs: sheetLive ? src.liveTabs : [],
-    backend: isPrivate ? backend : "sheets",
+    backend,
     editMode: isPrivate ? "sync" : "public",
   };
   return (
@@ -242,6 +248,7 @@ async function main() {
       process.exit(1);
     }
   }
+  const src = await sourceConfig();
   await mkdir(join(out, "data"), { recursive: true });
 
   // index.html (+ sync client script tag for private only)
@@ -280,11 +287,21 @@ async function main() {
     await cp(join(root, "private/functions"), join(root, "functions"), {
       recursive: true,
     });
+  } else if (src.backend === "d1") {
+    // Public D1: exactly one read-only Function (public/functions/ —
+    // nested for the same Pages-git-build reason as private/). It
+    // only SELECTs (notes column never selected); the write path
+    // and sync client still never ship in the public build.
+    await cp(join(root, "public/functions"), join(out, "functions"), {
+      recursive: true,
+    });
+    await cp(join(root, "public/functions"), join(root, "functions"), {
+      recursive: true,
+    });
   }
   await writeFile(join(out, "index.html"), html, "utf8");
 
   // snapshots
-  const src = await sourceConfig();
   const sourceNotes = [];
   for (const name of ["games.json", "games.example.json"]) {
     const doc = JSON.parse(await readFile(join(root, "data", name), "utf8"));
@@ -313,8 +330,12 @@ async function main() {
   const withNotes = pub.games.filter((g) => g.notes).length;
   console.log(
     `Built ${variant} variant -> ${out}: ${pub.games.length} games, ` +
-    `${withNotes} with notes, editMode=${isPrivate ? "sync" : "public"}, backend=${isPrivate ? (src.backend === "d1" ? "d1" : "sheets") : "sheets"}` +
-    (isPrivate ? ", functions/ + sync-client.js included" : ", no functions/, no sync client"),
+    `${withNotes} with notes, editMode=${isPrivate ? "sync" : "public"}, backend=${src.backend === "d1" ? "d1" : "sheets"}` +
+    (isPrivate
+      ? ", functions/ + sync-client.js included"
+      : src.backend === "d1"
+        ? ", read-only functions/api/games.js included, no sync client"
+        : ", no functions/, no sync client"),
   );
 }
 
