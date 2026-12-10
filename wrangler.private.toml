@@ -9,20 +9,23 @@
 # Required Pages env vars / secrets on THIS project only (never in git):
 #   Sheets backend (default): GOOGLE_SERVICE_ACCOUNT_JSON (secret),
 #     SPREADSHEET_ID
-#   D1 backend (optional): BACKEND=d1 + the DB binding below; then the
-#     Google secret/SPREADSHEET_ID are unused. See SETUP.md Step G.
+#   D1 backend (optional): BACKEND=d1 + the DB binding below; the
+#     Google secret/SPREADSHEET_ID are then needed only for the
+#     optional sync-sheet mirror (Step G.9) / sheets switch-back.
 #   Either way: ALLOWED_EMAIL=editor@example.com, ALLOWED_PLATFORMS
 #   CF_ACCESS_AUD, CF_ACCESS_TEAM_DOMAIN
-#
-# D1 backend binding — uncomment after creating the database
-# (`wrangler d1 create game-library` or dashboard -> D1), paste the
-# real database_id, apply db/schema.sql + seed (SETUP.md Step G).
-# Dashboard deploys instead use Settings -> Bindings (variable DB);
-# this block is for Wrangler CLI deploys of this variant.
+name = "game-library-private"
+compatibility_date = "2025-01-01"
+pages_build_output_dir = "dist-private"
+
+# D1 backend for Wrangler CLI deploys only (dashboard deploys set the
+# binding + BACKEND var in Settings instead — see SETUP.md Step G).
+# Uncomment after creating the database (`wrangler d1 create
+# game-library` or dashboard -> D1) and pasting the real database_id;
+# these blocks intentionally come last so uncommenting is safe.
+# [vars]
+# BACKEND = "d1"
 # [[d1_databases]]
 # binding = "DB"
 # database_name = "game-library"
 # database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
-name = "game-library-private"
-compatibility_date = "2025-01-01"
-pages_build_output_dir = "dist-private"
