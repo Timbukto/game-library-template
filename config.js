@@ -37,6 +37,12 @@
 //              private) ships the sync client; never set this by hand
 //              on a public copy. Deployed builds generate config.js via
 //              build-variant.mjs — this template is for local/fork use.
+//
+// repoUrl / templateRepoUrl: optional public-build footer links to
+// GitHub repos ("Code: deployment repo · template repo"). Blank
+// (the default here) hides the credit line; set them on a public
+// deployment to link its source. Forks should blank these or point
+// them at their own repos.
 window.GAME_LIBRARY_CONFIG = {
   spreadsheetId: "",
   sheetUrl: "",
@@ -45,5 +51,7 @@ window.GAME_LIBRARY_CONFIG = {
   preferLiveSheet: false,
   liveTabs: [],
   backend: "sheets",
+  repoUrl: "",
+  templateRepoUrl: "",
   editMode: "local",
 };
