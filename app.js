@@ -374,8 +374,8 @@
       if (gud) {
         // Gud + no status: hollow star outline, matching the hollow
         // circle "No status" marker's shape language (faint ring).
-        var ns = size + 3;
-        return '<svg class="dot gud-dot" width="' + ns + '" height="' + ns + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="color:var(--faint);opacity:0.7"><path d="' + STAR_PATH + '" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+        var ns = size + 5;
+        return '<svg class="dot gud-dot" width="' + ns + '" height="' + ns + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="color:var(--faint);opacity:0.7"><path d="' + STAR_PATH + '" fill="none" stroke="currentColor" stroke-width="3"/></svg>';
       }
       // Faint hollow ring everywhere (rows, legend, dot menu) — the
       // same quiet "no status" marker in each context, never an
@@ -386,8 +386,10 @@
     if (gud) {
       // Gud: star-shaped marker in the STATUS color (gold star =
       // played favorite, purple star = replay favorite, green/blue
-      // likewise). Slightly oversized vs the circle for optical mass.
-      var gs = size + 3;
+      // likewise). Oversized vs the circle (star points sit inside
+      // the viewBox, so +5 renders with similar visual mass at every
+      // size: rows, queue, legend, and menu stay consistent).
+      var gs = size + 5;
       return '<svg class="dot gud-dot" width="' + gs + '" height="' + gs + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="color:' + STATUS_VAR[status] + '"><path d="' + STAR_PATH + '" fill="currentColor"/></svg>';
     }
     return '<span class="dot" aria-hidden="true" style="width:' + size + 'px;height:' + size + 'px;background:' + STATUS_VAR[status] + '"></span>';
@@ -402,7 +404,7 @@
       '<div class="legend" role="note" aria-label="Status and tier legend"><span class="label">Status &amp; tier:</span>' +
       items +
       '<span class="legend-item">' + dotHtml("None", 11, true) + "No status</span>" +
-      '<span class="legend-item"><span style="color:var(--dot-replay)">' + starIcon(14) + "</span>Gud — star in your status color</span>" +
+      '<span class="legend-item"><span style="color:var(--dot-played)">' + starIcon(16) + "</span>Gud — star in your status color</span>" +
       '<span class="legend-item">' + tierTag("Slop") + "Slop</span>" +
       '<span class="hint">' + (isPublic() ? "the dot shows each game\u2019s status" : "tap a dot to pick a status") + "</span></div>";
     els.legendTop.innerHTML = html;
