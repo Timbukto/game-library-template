@@ -258,6 +258,38 @@ remains one env var) until you delete it yourself.
    redeploy. Edits made in D1 since the last export exist only in
    D1 — export first (`tools/sql-to-json.mjs` → CSVs for the Sheet
    via your agent) or they won't be in the Sheet.
+8. **Public site on D1 (live reads):** bind the **same** database to
+   the **public** project too — `game-library` → Settings → Bindings
+   → Add → D1 database, variable **`DB`** (Production, and Preview
+   if you want branch previews live too). No env var needed there.
+   The public build (config `backend: "d1"` or `--backend d1`) ships
+   a read-only `GET /api/games` Function and the page reads it live,
+   falling back to the static snapshot if it's unreachable; the
+   notes column is never selected by that endpoint. Verify:
+   open the public URL and check `/api/games` in devtools Network
+   (200, no `notes` field anywhere in the JSON).
+9. **Optional Sheet mirror (`POST /api/sync-sheet`):** to keep a
+   spreadsheet copy of the D1 data (viewing/sharing convenience —
+   D1 stays the source of truth; this is one-way), set
+   `GOOGLE_SERVICE_ACCOUNT_JSON` (Step A secret) + `SPREADSHEET_ID`
+   on the **private** project only (the service account needs
+   Editor on that Sheet, as before). Trigger it from devtools on
+   the private deployment (Access cookie rides along) — dry-run
+   first, then real:
+
+   ```
+   await fetch("/api/sync-sheet", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({dryRun:true})}).then(r=>r.json())
+   await fetch("/api/sync-sheet", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({})}).then(r=>r.json())
+   ```
+
+   It creates missing platform tabs, rewrites each tab's used
+   range in one call (preserving blank gap rows/`sheetRow`
+   alignment), and reports per-tab `cellsChanged` plus any Sheet
+   rows beyond D1's max row (left untouched — reconcile those by
+   hand before assuming the Sheet matches D1). Without the Google
+   env the endpoint returns 500 and nothing else is affected.
+   Switching back to sheets (step 7) makes this endpoint inert
+   (409) — the Sheet is the source again by definition.
 
 ## Optional later
 

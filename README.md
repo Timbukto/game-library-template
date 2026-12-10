@@ -96,11 +96,23 @@ unset means the default):
 | Snapshot refresh | CSV export → `csv-to-json` | Wrangler export → `sql-to-json` |
 | Free-tier ceiling | Google API quotas | hard caps (5M rows read/day, 100k written/day, 5 GB) — on Workers Free, exceeding them **errors, never bills** |
 
-Either way the committed `data/games.json` snapshot, public/private
-builds, git history, and browser pending-edit flow are unchanged —
+On the D1 backend the **public site also reads live**: the public
+build ships a read-only `GET /api/games` Function (notes never
+selected; static snapshot is the fallback), so public accuracy no
+longer waits for a snapshot refresh — D1 private edits show up
+there on next load. Either way the committed `data/games.json`
+snapshot, git history, and browser pending-edit flow are unchanged —
 switching back is one env var (export D1 first; see
 [SETUP.md](./SETUP.md) Step G). The `game-library-standalone` edition
 is the static/Sheets-only variant of this same app.
+
+Prefer staring at the spreadsheet anyway? The private build also
+ships an optional one-way **D1 → Sheet mirror**
+(`POST /api/sync-sheet`, dry-run first, same Access auth): it
+rewrites every platform tab from D1 in one call per tab. D1 stays
+the source of truth — the Sheet is a downstream copy, and the
+endpoint does nothing unless you also set the Google service-account
+env on the private project. See SETUP.md Step G.9.
 
 Your library is ~1,000 rows either way, so pick by editing style:
 Sheets if you like clicking around a spreadsheet, D1 if you'd rather
@@ -327,7 +339,9 @@ stays blank.
 | `tools/import-steam.mjs` | Optional: merges owned Steam games into the snapshot + writes `sheet-csv/Steam.csv` |
 | `sync-client.js` | Private build only: posts edits to the Worker |
 | `private/functions/api/changes.js` | Private build only: Pages Function write path (Access auth + title check; Sheets or D1 backend via `BACKEND` env); copied to `dist-private/functions/` by the build tool |
-| `tools/worker.test.mjs` / `tools/worker-d1.test.mjs` / `tools/db-tools.test.mjs` | Worker tests: mocked Sheets API, and D1 SQL against real SQLite (`node --test`; D1 tests need Node 22+) |
+| `private/functions/api/games.js` / `sync-sheet.js` | Private D1 only: live read endpoint (Access-gated, notes included) / one-way D1 → Sheet mirror export |
+| `public/functions/api/games.js` | Public D1 builds only: read-only live-read endpoint (notes never selected) |
+| `tools/worker.test.mjs` / `tools/worker-d1.test.mjs` / `tools/db-tools.test.mjs` / `tools/games-endpoint.test.mjs` / `tools/sync-sheet.test.mjs` | Worker tests: mocked Sheets API, and D1 SQL against real SQLite (`node --test`; D1 tests need Node 22+) |
 | `wrangler.public.toml` / `wrangler.private.toml` | Per-deployment Pages configs |
 | `tools/testdata/` | Tiny CSV fixtures covering normalization edge cases |
 | `AGENT.md` | The contract for your Muse agent |

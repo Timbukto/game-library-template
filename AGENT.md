@@ -171,9 +171,16 @@ Added Dec 2026 (deployment contract: SETUP.md Part 4). Two Pages projects
 build from this repo via `tools/build-variant.mjs`:
 
 - **Public** (`game-library`): read-only. `editMode: "public"` — no dot
-  menu, no Export/Import, no live Sheet read, no `functions/`, no sync
+  menu, no Export/Import, no live Sheet read, no sync
   client (the tool asserts the write endpoint appears nowhere in the
-  output). Its `data/games.json` is a derived artifact with `notes`
+  output). On the **d1 backend** the public build additionally ships
+  exactly one read-only Function, `GET /api/games`
+  (`public/functions/api/games.js`): a parameterless SELECT that never
+  selects the notes column. `app.js` fetches it first on load (both
+  variants) and falls back to the static snapshot on any failure, so
+  the static snapshot remains the offline/fallback path and the git
+  backup even in d1 mode. On the sheets backend the public build
+  ships no `functions/` at all, exactly as before. Its `data/games.json` is a derived artifact with `notes`
   removed and `meta.spreadsheetId`/`meta.sheetUrl` stripped. The
   **source** snapshot in the repo keeps everything; `games-cli.mjs` and
   the refresh flow always use the source. The public generated
@@ -230,7 +237,20 @@ stale until the next agent snapshot refresh (procedure above:
 branch `agent/snapshot-YYYY-MM-DD`, validate + stats counts must
 match Sheet Title-cell counts, preview, merge only after approval).
 When Tim reports private edits, refresh promptly when public accuracy
-matters (see "Snapshot cadence" below for batching).
+matters (see "Snapshot cadence" below for batching). **D1 exception:**
+both builds read `/api/games` live on load in d1 mode, so deployed
+public/private accuracy no longer waits for this refresh — only the
+committed snapshot (fallback + git backup + sheets switch-back
+source) lags, and batching refreshes remains fine.
+
+**Sheet mirror (d1 only):** `POST /api/sync-sheet` (private build,
+same Access auth) rewrites the Google Sheet from D1 — one-way only,
+on demand, with `{dryRun:true}` support; the Sheet is a downstream
+copy, never a second source of truth. It needs the optional
+`GOOGLE_SERVICE_ACCOUNT_JSON` + `SPREADSHEET_ID` env (unset → 500,
+everything else unaffected) and reports per-tab cellsChanged plus
+any Sheet rows beyond D1's max row left untouched. Mechanics and
+trigger snippet: SETUP.md Step G.
 
 **Fallback:** if the Worker is unreachable the private UI says so
 plainly and keeps the edit browser-local marked "not saved" (pending,
@@ -462,18 +482,21 @@ If this folder lives in a GitHub repo deployed by Cloudflare Pages
 
 - The public hosted page is read/display only. The private page (behind
   Access) edits write through to the configured backend (Sheet or D1)
-  via the Worker with the same title check, but the committed
-  snapshot/public site lag until your next snapshot refresh
-  (`snapshotPendingRefresh`). Browser-local edits (local mode, or
-  Worker-unreachable fallback) don't reach the backend until an export
-  is applied by you. Never claim a browser
+  via the Worker with the same title check. The committed snapshot
+  lags until your next snapshot refresh (`snapshotPendingRefresh`) —
+  on the sheets backend that also lags the public site; on the d1
+  backend both builds read `/api/games` live and only the committed
+  snapshot (fallback/git backup) lags. Browser-local edits (local
+  mode, or Worker-unreachable fallback) don't reach the backend until
+  an export is applied by you. Never claim a browser
   change "synced" before the Worker confirms it.
 - `notes` are stripped from the public build/snapshot, displayed on
   the private build only, and searchable by you via the CLI JSON.
 - Tests run locally (and in GitHub Actions, `.github/workflows/test.yml`):
-  `node --test tools/worker.test.mjs tools/worker-d1.test.mjs tools/db-tools.test.mjs tools/app-pending.test.mjs tools/build-variant.test.mjs tools/fetch-covers.test.mjs tools/import-steam.test.mjs`
-  (covers/import-steam cover their tools; worker-d1/db-tools run the
-  D1 SQL against real SQLite and need Node 22+ for `node:sqlite`).
+  `node --test tools/worker.test.mjs tools/worker-d1.test.mjs tools/db-tools.test.mjs tools/games-endpoint.test.mjs tools/sync-sheet.test.mjs tools/app-pending.test.mjs tools/build-variant.test.mjs tools/fetch-covers.test.mjs tools/import-steam.test.mjs`
+  (covers/import-steam cover their tools; worker-d1/db-tools/games-
+  endpoint/sync-sheet run the D1 SQL against real SQLite and need
+  Node 22+ for `node:sqlite`).
   `tools/testdata/*.csv` exercises the converter's edge cases
   (Notable/Legendary/Demo tiers, quoted commas). Re-run:
 

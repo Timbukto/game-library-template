@@ -49,15 +49,18 @@ before(() => {
   // A pre-existing root functions/ would (correctly) fail the public
   // build; tests run in clean checkouts/CI. Remove nothing of the user's:
   // if present, the public build test below will fail loudly by design.
-  pubDir = build("public", "dist-public");
-  privDir = build("private", "dist-private");
+  // Explicit --backend sheets: these baseline builds must be
+  // deterministic regardless of the repo config.js backend (a live
+  // deployment's config may declare d1).
+  pubDir = build("public", "dist-public", ["--backend", "sheets"]);
+  privDir = build("private", "dist-private", ["--backend", "sheets"]);
 });
 after(() => {
   fs.rmSync(tmp, { recursive: true, force: true });
   if (!hadRootFunctions) fs.rmSync(rootFunctions, { recursive: true, force: true });
 });
 
-test("public build: no endpoint, no sync client, no Sheet ID/URL, no notes", () => {
+test("public build (sheets): no endpoint, no sync client, no Sheet ID/URL, no notes", () => {
   const text = readAll(pubDir);
   assert.ok(!text.includes("/api/changes"), "endpoint leaked into public build");
   assert.ok(!text.includes("sync-client"), "sync client leaked into public build");
@@ -78,9 +81,11 @@ test("public build: no endpoint, no sync client, no Sheet ID/URL, no notes", () 
   assert.match(cfg, /"spreadsheetId": ""/);
 });
 
-test("private build: sync client, Function, and Sheet config present", () => {
+test("private build (sheets): sync client, Function, and Sheet config present", () => {
   assert.ok(fs.existsSync(path.join(privDir, "sync-client.js")));
   assert.ok(fs.existsSync(path.join(privDir, "functions/api/changes.js")));
+  const sheetsCfg = fs.readFileSync(path.join(privDir, "config.js"), "utf8");
+  assert.match(sheetsCfg, /"backend": "sheets"/);
   const html = fs.readFileSync(path.join(privDir, "index.html"), "utf8");
   assert.match(html, /sync-client\.js/);
   const cfg = fs.readFileSync(path.join(privDir, "config.js"), "utf8");
@@ -102,6 +107,8 @@ test("private build --backend d1: generated config names d1 and blanks Sheet fie
   assert.ok(!("spreadsheetId" in d1Doc.meta) && !("sheetUrl" in d1Doc.meta));
   assert.match(d1Doc.meta.source, /-d1$/);
   assert.ok(d1Doc.games.every((g) => "notes" in g), "private d1 snapshot keeps notes");
+  assert.ok(fs.existsSync(path.join(d1Dir, "functions/api/games.js")), "private d1 read endpoint shipped");
+  assert.ok(fs.existsSync(path.join(d1Dir, "functions/api/sync-sheet.js")), "private d1 sync endpoint shipped");
   // The shipped Function is the dual-backend dispatcher (runtime
   // BACKEND env selects) — both implementations live in one file.
   const fnText = fs.readFileSync(path.join(d1Dir, "functions/api/changes.js"), "utf8");
@@ -109,15 +116,22 @@ test("private build --backend d1: generated config names d1 and blanks Sheet fie
   assert.match(fnText, /cloudflare-d1-worker/);
 });
 
-test("public build --backend d1: still no endpoint, no Function, backend forced sheets", () => {
+test("public build --backend d1: read-only games endpoint shipped, still no write path", () => {
   // The private builds above left their repo-root functions/ staging
   // copy, which the public build (correctly) refuses to build beside.
   // It is this suite's own staging copy — after() removes it too.
   if (!hadRootFunctions) fs.rmSync(rootFunctions, { recursive: true, force: true });
   const pubD1Dir = build("public", "dist-public-d1", ["--backend", "d1"]);
-  assert.ok(!fs.existsSync(path.join(pubD1Dir, "functions")), "functions/ shipped public");
+  assert.ok(fs.existsSync(path.join(pubD1Dir, "functions/api/games.js")), "read endpoint shipped");
+  assert.ok(!fs.existsSync(path.join(pubD1Dir, "functions/api/changes.js")), "write endpoint shipped public!");
   assert.ok(!fs.existsSync(path.join(pubD1Dir, "sync-client.js")));
+  const text = readAll(pubD1Dir);
+  assert.ok(!text.includes("/api/changes"), "write endpoint string leaked into public d1 build");
+  assert.ok(!text.includes("sync-client"), "sync client leaked into public d1 build");
   const cfg = fs.readFileSync(path.join(pubD1Dir, "config.js"), "utf8");
-  assert.match(cfg, /"backend": "sheets"/);
+  assert.match(cfg, /"backend": "d1"/);
   assert.match(cfg, /"editMode": "public"/);
+  // Static fallback snapshot still notes-stripped.
+  const doc = JSON.parse(fs.readFileSync(path.join(pubD1Dir, "data/games.json"), "utf8"));
+  assert.equal(doc.games.filter((g) => "notes" in g).length, 0);
 });
