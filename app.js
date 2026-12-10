@@ -1211,6 +1211,7 @@
     state.renderLimit = PAGE_SIZE;
     renderPlatformChips();
     renderList();
+    renderShelf();
     observeMarquees();
   });
 
@@ -1219,6 +1220,7 @@
     state.renderLimit = PAGE_SIZE;
     els.searchClear.hidden = state.query === "";
     renderList();
+    renderShelf();
     observeMarquees();
   });
   els.searchClear.addEventListener("click", function () {
@@ -1227,6 +1229,7 @@
     state.renderLimit = PAGE_SIZE;
     els.searchClear.hidden = true;
     renderList();
+    renderShelf();
     observeMarquees();
     els.searchInput.focus();
   });
