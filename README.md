@@ -2,16 +2,16 @@
 
 ![Game Library with cover art](docs/screenshots/library-desktop.jpg)
 
-**Your whole game collection, in files you own** — a Google Sheet you already know how to edit, a git repo that remembers every change, and a fast static site anyone can browse. No account silo, no ads, no trackers, no rating algorithm but your own.
+**Your whole game collection, in files you own** — a backend you already know how to edit (a Google Sheet by default, or a SQL database), a git repo that remembers every change, and a fast static site anyone can browse. No account silo, no ads, no trackers, no rating algorithm but your own.
 
 **It's inventory, not a launcher.** It doesn't install or play games. It answers one question before you buy — *do I already own this?* — across every platform, from any device, and keeps the answer trustworthy with an agent doing the bookkeeping.
 
-**What's in the kit:** the Sheet layout, the site, the agent contract ([AGENT.md](./AGENT.md)), the tools, and the hosting guide. No coding required — the agent does the building, you do the deciding.
+**What's in the kit:** the backend layout (Sheet tabs or the D1 schema), the site, the agent contract ([AGENT.md](./AGENT.md)), the tools, and the hosting guide. No coding required — the agent does the building, you do the deciding.
 
 > **Live public (read-only) demo:**
-> [game-library-4xt.pages.dev](https://game-library-4xt.pages.dev) — a real 1,016-game library across Steam, Epic, Xbox, Switch, PC DRM-Free, Wii U, Mobile, and 3DS, served from the sanitized public build (notes and Sheet details stripped).
+> [game-library-4xt.pages.dev](https://game-library-4xt.pages.dev) — a real 1,016-game library across Steam, Epic, Xbox, Switch, PC DRM-Free, Wii U, Mobile, and 3DS, served from the sanitized public build (notes stripped; this deployment reads live from its D1 database).
 
-Track what you own with your own vocabulary — tiers (**Gud / Slop / Unrated**) and play-status dots (**Up next / Playing / Played / Replay**) — instead of a platform's five-star scale. Platforms are just Sheet tabs: add a tab, and the site picks it up with no code change.
+Track what you own with your own vocabulary — tiers (**Gud / Slop / Unrated**) and play-status dots (**Up next / Playing / Played / Replay**) — instead of a platform's five-star scale. Platforms are just Sheet tabs (or just values in a column): add one, and the site picks it up with no code change.
 
 <img src="docs/screenshots/library-mobile-dark.jpg" alt="Library on mobile (dark mode) with cover art" width="420">
 
@@ -19,7 +19,7 @@ Track what you own with your own vocabulary — tiers (**Gud / Slop / Unrated**)
 
 - **You own the data.** Your backend — a Google Sheet by default, or a Cloudflare D1 (SQLite) database if you'd rather write SQL — is the source of truth and exports any time; the repo is a complete, clonable backup with full history — every snapshot is a reviewable diff, and you can roll back with `git revert`.
 - **Every platform counts.** Steam, Epic, Xbox, Switch, Wii U, 3DS, mobile, DRM-free — consoles and handhelds are real tabs, not an afterthought.
-- **Shareable and agent-readable.** A public link for friends; the Sheet and `data/games.json` for your agent, which can check ownership before you buy.
+- **Shareable and agent-readable.** A public link for friends; the backend and `data/games.json` for your agent, which can check ownership before you buy.
 - **Phone-editable.** On the private build, a tap saves straight to your backend — on D1 that's one atomic SQL update per tap, with no check-then-write race.
 - **No server to babysit.** Plain HTML/CSS/JS plus a JSON snapshot — **no build step, no dependencies**. Host it free almost anywhere (Cloudflare Pages, Netlify, GitHub Pages).
 
@@ -46,7 +46,7 @@ The token-light rules and the full contract live in AGENT.md.
 
 ## Get started
 
-**→ [Walkthrough: build your own](docs/walkthrough.md)** — the full guide, written for a person and an agent: your Sheet, your first snapshot, hosting the public and private builds, cover art, and day-to-day upkeep. About an hour for the basic public build (2–3 if you're new to this kind of setup); a few hours more for the private build with covers.
+**→ [Walkthrough: build your own](docs/walkthrough.md)** — the full guide, written for a person and an agent: your backend, your first snapshot, hosting the public and private builds, cover art, and day-to-day upkeep. About an hour for the basic public build (2–3 if you're new to this kind of setup); a few hours more for the private build with covers.
 
 **Sheet or SQL?** The default backend is the Sheet above — familiar, clickable, and all the manual paths work. If you'd rather own a real database, set `backend: "d1"`: private taps become single atomic SQL updates, the public site reads live from D1 through a read-only endpoint (notes stripped server-side; static snapshot as fallback), and an optional one-way D1 → Sheet mirror can keep a spreadsheet copy for spreadsheet-minded humans. Sheets folks keep the default either way — see SETUP.md Step G.
 

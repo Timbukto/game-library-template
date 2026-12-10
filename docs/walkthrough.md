@@ -28,19 +28,23 @@ data/games.json  ── snapshot (committed to git; the site displays this)
                            to the Sheet (title-checked, read back)
 ```
 
-- **The Sheet is always current.** The committed snapshot is only a publishing artifact — it lags until the next refresh.
+- **Your backend is always current.** The committed snapshot is only a publishing artifact — it lags until the next refresh (on D1 the deployed sites read live, so only the snapshot/fallback lags).
 - **Two deployments, one repo.** `tools/build-variant.mjs` builds the public (`--variant public`) and private (`--variant private`) copies from the same source. The public build is a derived artifact; the repo's source snapshot keeps everything.
 - **No build step, no dependencies** for the basic edition. The tools are zero-dependency Node/Bun scripts (`node` 18+).
 - **Optional D1 backend.** With `backend: "d1"`, Cloudflare D1 (SQLite) replaces the Sheet as source of truth: private taps are single atomic conditional `UPDATE`s (no read-check-write race, no Google calls, no service-account key), both builds read live data via `GET /api/games` (public: notes never selected), and snapshot refreshes export D1 → `data/games.json` with `tools/sql-to-json.mjs`. An optional one-way `/api/sync-sheet` mirror can rewrite a Sheet from D1 for spreadsheet-minded humans. Sheets remains the default for everyone else; switching is one env var plus a binding (Step 5F / SETUP.md Step G).
 
 ## What you need
 
-- A **Google account** (for the Sheet) and a **GitHub account** (for the repo and hosting). A **Cloudflare account** too if you want the private editable build; the public build also works on Netlify, GitHub Pages, or Vercel.
+- A **Google account** (for the Sheet — the default backend; the D1 backend needs no Google account for your data) and a **GitHub account** (for the repo and hosting). A **Cloudflare account** too if you want the private editable build (or the D1 backend); the public build also works on Netlify, GitHub Pages, or Vercel.
 - **Node 18+** (or Bun) on a machine that runs the tools. A laptop is easiest; the covers automation can be set up from a phone (Step 6).
-- An **AI agent** with repo access and a way to read your Google Sheet. The agent does the building; you do the deciding. No agent? The manual CSV path in Step 2 works without one — it just takes longer.
+- An **AI agent** with repo access and a way to read your backend (a Google Sheets connector for the Sheet, or Cloudflare/Wrangler credentials on its machine for D1). The agent does the building; you do the deciding. No agent? The manual CSV path in Step 2 works without one — it just takes longer.
 - Use a personal email you control for the accounts. If you have a separate work account on GitHub or Cloudflare, use a private/incognito window so the sessions don't mix.
 
 ## Step 1 — Build your Sheet
+
+*(Default sheets backend. On the D1 backend (Step 5F) you skip the
+Sheet mechanics below: the schema in `db/schema.sql` is the layout,
+seeded from a snapshot with `tools/json-to-sql.mjs`.)*
 
 1. At [sheets.google.com](https://sheets.google.com), create a blank spreadsheet and name it (e.g. "Game Library").
 2. Add **one tab per platform** — the tab name is the platform name (`Steam`, `Epic`, `Xbox`, `Switch`, `PC DRM-Free`, `Wii U`, `Mobile`, `3DS`, …). Any platform works; new tabs need no code changes.
@@ -115,17 +119,17 @@ For the click-by-click version of this step, follow [SETUP.md](../SETUP.md) Part
 
 Every push to `main` auto-deploys; branch pushes get preview URLs.
 
-What the public build guarantees: no edit menu, no Export/Import, no live Sheet read, no write endpoint, and the served snapshot has Notes and the Sheet ID/URL stripped — the public site has no "Open the Sheet" link at all. A static public snapshot still reveals titles/tiers/statuses to anyone with the URL, so use the private build for anything sensitive.
+What the public build guarantees: no edit menu, no Export/Import, no live Sheet read, no write endpoint, and the served snapshot has Notes and the Sheet ID/URL stripped — the public site has no "Open the Sheet" link at all. (The D1 public build's only Function is the read-only live-read endpoint from Step 5F — still no write path.) A static public snapshot still reveals titles/tiers/statuses to anyone with the URL, so use the private build for anything sensitive.
 
 Other hosts work for the public build too (all static, no build settings): **Netlify Drop** (drag the folder onto app.netlify.com/drop), **GitHub Pages** (Settings → Pages → Deploy from branch), **Vercel** (framework "Other", no build command). Updating later means replacing the files the same way — or pushing to the repo, if connected.
 
-Before deploying your copy, make it yours: copy `config.example.js` values into `config.js` and set `libraryTitle` / `libraryHandle` to yours. Leave `spreadsheetId` / `sheetUrl` blank on a public copy — the app hides the Sheet link, and your agent still knows which Sheet to read from your instructions to it.
+Before deploying your copy, make it yours: copy `config.example.js` values into `config.js` and set `libraryTitle` / `libraryHandle` to yours. Leave `spreadsheetId` / `sheetUrl` blank on a public copy — the app hides the Sheet link, and your agent still knows which backend to read from your instructions to it.
 
 ## Step 5 — Private editable build
 
 For the click-by-click version, follow [SETUP.md](../SETUP.md) Part 4. Do these in order.
 
-### 5A — Google service account (for the Worker)
+### 5A — Google service account (for the Worker; sheets backend only — D1 folks skip to 5F)
 
 This is the longest step — budget most of your setup time here.
 
@@ -166,10 +170,10 @@ Redeploy the private project after setting these. Never put the key in git, chat
 2. Title-mismatch: rename that game's title in the Sheet, then try the stale edit from an already-open private tab → refused with a reason, nothing written. (Rename it back afterwards.)
 3. Public URL signed out: all games load, no edit affordances, and (browser devtools Network) no write requests fire.
 4. Private URL signed out / wrong account: blocked at Access before any data loads (5C.4).
-5. Ask your agent to refresh the snapshot; `validate` + `stats` pass and per-platform counts match the Sheet.
+5. Ask your agent to refresh the snapshot; `validate` + `stats` pass and per-platform counts match the backend (Sheet tab counts, or D1 export counts in 5F).
 6. Private build → Export changes still downloads the same diff JSON shape as before (the fallback works even if the Worker is down).
 
-Routine after private edits: the private UI confirms against the Sheet immediately, but ask your agent to refresh the snapshot so the repo and public site catch up. The Worker does **not** commit to git — a successful private edit sets `snapshotPendingRefresh: true`, and the committed `data/games.json` (and therefore the public site) stays stale until the next agent snapshot refresh.
+Routine after private edits: the private UI confirms against the backend immediately, but ask your agent to refresh the snapshot so the repo (and, on the sheets backend, the public site) catches up. The Worker does **not** commit to git — a successful private edit sets `snapshotPendingRefresh: true`, and the committed `data/games.json` stays stale until the next agent snapshot refresh (on D1 the deployed sites read live, so only that committed fallback lags).
 
 ### 5F — Optional: D1 (SQL) backend instead of the Sheet
 
@@ -257,23 +261,23 @@ STEAM_API_KEY=... STEAM_ID=<SteamID64, profile name or profile URL> npm run stea
 STEAM_API_KEY=... STEAM_ID=... npm run steam
 ```
 
-Owned games that are not yet in the library are appended to the Steam platform A–Z as Unrated with no status; existing games (tier, status, notes, row) are never changed or removed. It updates `data/games.json` and writes `sheet-csv/Steam.csv` in the Steam tab's layout with rows aligned to `sheetRow`, so you can import it into the Sheet (File → Import → Replace current sheet) and keep the Sheet as the source of truth. Steam also lists playtest and test-server apps as owned; delete any you don't want. Steam's API has no purchase date, so Date Acquired stays blank.
+Owned games that are not yet in the library are appended to the Steam platform A–Z as Unrated with no status; existing games (tier, status, notes, row) are never changed or removed. It updates `data/games.json` and writes `sheet-csv/Steam.csv` in the Steam tab's layout with rows aligned to `sheetRow`, so you can import it into the Sheet (File → Import → Replace current sheet) and keep the Sheet as the source of truth (on D1, INSERT the new rows with `tools/db-insert.mjs` instead — Step 5F/AGENT.md). Steam also lists playtest and test-server apps as owned; delete any you don't want. Steam's API has no purchase date, so Date Acquired stays blank.
 
 ## Step 7 — Day to day with your agent
 
-**Refresh in batches, not per tap.** The Sheet is always current; the committed snapshot is only a publishing artifact. Refresh the live deployment repo's `data/games.json` when:
+**Refresh in batches, not per tap.** Your backend is always current; the committed snapshot is only a publishing artifact. Refresh the live deployment repo's `data/games.json` when:
 
 - a batch/session of approved private edits is finished (one refresh for the batch; a one-field change is a ~3-line diff);
 - purchases have been cataloged (same day, so the snapshot stays a trustworthy dedupe index);
 - before a shopping/dedupe session, if the Sheet may have changed since `meta.generatedAt` (on the D1 backend: always export from D1 first — the snapshot is only a mirror there);
-- after manual bulk Sheet edits — especially row moves/deletes (refresh afterwards, and warn that pending browser exports should be regenerated: pending entries are keyed by platform + row);
+- after manual bulk Sheet edits (D1: bulk SQL edits instead) — especially row moves/deletes (refresh afterwards, and warn that pending browser exports should be regenerated: pending entries are keyed by platform + row);
 - public accuracy promptly matters, or on a periodic independent CSV audit (not for every publish).
 
-Don't refresh mid-burst or while intended edits are still only pending in a browser (pending = not in the Sheet, so not captured); resolve/retry/export those first, or expect a follow-up refresh.
+Don't refresh mid-burst or while intended edits are still only pending in a browser (pending = not in the backend, so not captured); resolve/retry/export those first, or expect a follow-up refresh.
 
 **Snapshot PR flow.** Refreshes go on a branch named `agent/snapshot-YYYY-MM-DD`, committing **only** `data/games.json`. Push the branch — Cloudflare builds a preview deployment URL — and merge to `main` only after you approve the preview (or explicitly tell the agent to ship). Production deploys automatically on merge to `main`. Never force-push. Never commit `data/pending-writebacks.json`, Sheet CSV scratch folders, or `.env*` files (all git-ignored; if one shows in `git status`, stop and fix the ignore — don't force-add).
 
-**Cataloging new purchases.** When you buy/get a game: append it to the correct tab in the Sheet (title, date acquired if known, notes if useful; tier/status only if you say so), then refresh the snapshot. One appended row per base game in a bundle; DLC/season pass goes in Notes unless you say otherwise. Don't add wishlist titles to the Sheet.
+**Cataloging new purchases.** When you buy/get a game: append it to the correct tab in the Sheet (title, date acquired if known, notes if useful; tier/status only if you say so), then refresh the snapshot. One appended row per base game in a bundle; DLC/season pass goes in Notes unless you say otherwise. Don't add wishlist titles to the Sheet. (On D1: one `tools/db-insert.mjs` INSERT per game + export refresh instead — Step 5F.)
 
 **Shopping dedupe — before you buy.** Refresh first if the snapshot may be stale (on D1: always export first). The agent greps the snapshot (title lines only — never dump the library into context): exact title on the intended platform, then variants (punctuation/accents stripped; edition words removed; distinctive-token/franchise search). It reports three buckets — **already owned** (same platform), **owned elsewhere / near match** (other platform, port/remaster/edition — distinct purchases, your call), **not found** (suggests the target tab). Checkout/payment is always yours.
 
@@ -283,7 +287,7 @@ Don't refresh mid-burst or while intended edits are still only pending in a brow
 
 ## Write-back safety rules (the contract)
 
-Every change — from the Worker, from an Export file, or from `games-cli.mjs set-*` — carries an explicit cell address and the title expected at that row. For **each** change, in order:
+Every change — from the Worker, from an Export file, or from `games-cli.mjs set-*` — carries an explicit cell address and the title expected at that row. (The steps below use Sheets wording; on D1 the Worker/agent enforces the identical title + expected-value checks inside one conditional `UPDATE` — see AGENT.md.) For **each** change, in order:
 
 1. Read cell A of that row on that tab (e.g. range `'PC DRM-Free'!A12` — quote tab names containing spaces).
 2. **Only if column A exactly equals `expectedTitle`**, write the value to the target cell (Tier = column D, Status = column E; `""` clears the cell). If the title doesn't match, the Sheet rows have moved: **stop, do not guess a nearby row, and report the mismatch.** A wrong-cell write corrupts another game's tier/status.
@@ -297,7 +301,7 @@ Also: never claim an edit "synced" before the Worker's read-back (`status: "ok"`
 
 - **Opening `index.html` via `file://` fails to load data:** expected — browsers block that. Serve the folder (Step 3).
 - **Site loads but data is stale after a deploy:** hard-refresh once (Ctrl+F5). `_headers` already tells browsers/CDN to revalidate `/data/*` on every load.
-- **"Nothing on the shelves yet":** expected until the agent generates `data/games.json` from the Sheet and that commit lands on `main`.
+- **"Nothing on the shelves yet":** expected until the agent generates `data/games.json` from your backend and that commit lands on `main`.
 - **Cloudflare can't see the repo:** the GitHub app was authorized for the wrong account, or the repo wasn't selected during install. In GitHub: Settings → Applications → Cloudflare Workers and Pages → confirm your repo is allowed (or re-run the Connect GitHub step and choose "Only select repositories" → your repo).
 - **Wrong account signed in:** sign out, use a private/incognito window, and redo the sign-up/authorization as your personal account before creating anything.
 - **Public deployment has an `/api/changes` Function, or private has none:** Pages git builds detect Functions only in a repo-root `functions/` directory in the build workspace (not inside the output dir). The Worker source therefore lives in `private/functions/` in git (never commit a root `functions/` — it would attach to *both* projects). Verify per deployment: project → deployment → **Functions** tab (private must list `/api/changes`; public must list none — except a D1 public build, which legitimately lists only the read-only `/api/games`).
@@ -310,15 +314,15 @@ Also: never claim an edit "synced" before the Worker's read-back (`status: "ok"`
 
 - **Is it a launcher?** No. It doesn't install or play games. It's inventory plus agent-assisted/manual shopping: what you own, across platforms, checked before you buy.
 - **Does it track prices or send deal alerts?** No. Ownership and dedupe only.
-- **Which platforms does it cover?** Any tab you add to the Sheet. Steam, Epic, Xbox, Switch, Wii U, 3DS, mobile, DRM-free — consoles and handhelds are first-class tabs.
+- **Which platforms does it cover?** Any tab you add to the Sheet (or platform value in D1). Steam, Epic, Xbox, Switch, Wii U, 3DS, mobile, DRM-free — consoles and handhelds are first-class tabs.
 - **Do I need to code?** No. The agent does the building; you do the deciding. The manual paths exist for people without an agent.
-- **What does my agent need?** Repo access (clone/push) and a way to read your Google Sheet. Cloudflare login is not needed — pushes deploy automatically and preview URLs are public.
+- **What does my agent need?** Repo access (clone/push) and a way to read your backend — a Google Sheets connector, or Cloudflare credentials (Wrangler login / scoped token) on its machine for D1. It does not need to log into your private site. Pushes deploy automatically and preview URLs are public.
 - **What does it cost?** Free tiers cover a personal library end-to-end: Sheet or D1, git hosting, static hosting, Cloudflare Access, SteamGridDB (free key).
 - **Can I use it without hosting anything?** Yes — serve it locally (Step 3) and use the Export-changes flow for write-backs.
-- **How do I add a game I just bought?** Append one row to the right Sheet tab, then refresh the snapshot (Step 7). Or use Steam import (Step 6) for Steam purchases.
+- **How do I add a game I just bought?** Append one row to the right Sheet tab, then refresh the snapshot (Step 7) — or, on D1, one `tools/db-insert.mjs` INSERT + export refresh (Step 5F). Or use Steam import (Step 6) for Steam purchases.
 - **Why doesn't the public site show my notes?** By design — the public build strips Notes and the Sheet ID/URL. Notes show on the private build only.
 - **Where's the agent contract?** [AGENT.md](../AGENT.md) — the full rules for refreshes, write-backs, dedupe, and publishing. This walkthrough is the human path; AGENT.md is the machine contract.
-- **What if I don't have an agent at all?** Everything in Steps 1–2 has a manual path (fill the Sheet by hand, export CSVs, run the converter). The private build's taps still save to the Sheet without an agent; only snapshot refreshes need one (or the CSV path).
+- **What if I don't have an agent at all?** Everything in Steps 1–2 has a manual path (fill the Sheet by hand, export CSVs, run the converter). The private build's taps still save to your backend without an agent; only snapshot refreshes need one (or the CSV/SQL export path).
 
 ## What's in the repo
 
