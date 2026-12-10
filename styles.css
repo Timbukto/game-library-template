@@ -170,7 +170,6 @@ h1 .handle { color: var(--accent-ink); }
 }
 
 .viewtabs {
-  margin-top: 22px;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -262,8 +261,8 @@ h1 .handle { color: var(--accent-ink); }
   padding: 8px 10px;
   font-size: 15px;
 }
-.platformrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.platformrow .rowlabel {
+.platformrow, .viewrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rowlabel {
   width: 74px;
   flex: none;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
