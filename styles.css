@@ -398,8 +398,9 @@ h1 .handle { color: var(--accent-ink); }
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
-.ttag.gud { background: var(--gud-bg); color: var(--gud-ink); }
-.ttag.slop { background: var(--slop-bg); color: var(--slop-ink); }
+.ttag.gud { background: none; color: var(--dot-replay); padding: 1px; line-height: 0; }
+.ttag.slop { background: none; color: var(--slop); padding: 1px; line-height: 0; }
+.tiericon { display: block; flex: none; }
 .date {
   display: none;
   white-space: nowrap;
@@ -517,9 +518,9 @@ h1 .handle { color: var(--accent-ink); }
 .dotmenu button.current { font-weight: 600; }
 .dotmenu .divider { margin: 4px 0; border-top: 1px solid var(--border); }
 .dotmenu .tierdot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-.dotmenu .tierdot.gud { background: var(--accent); }
-.dotmenu .tierdot.slop { background: var(--slop-ink); }
 .dotmenu .tierdot.none { background: none; }
+.dotmenu .gudicon { color: var(--dot-replay); }
+.dotmenu .slopicon { color: var(--slop); }
 
 #repoCredit { font-size: 11px; color: var(--faint); margin-top: 28px; }
 #repoCredit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }

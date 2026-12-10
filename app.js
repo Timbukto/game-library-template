@@ -384,9 +384,11 @@
         (STATUS_HINT[s] ? ' <small>' + escapeHtml(STATUS_HINT[s]) + "</small>" : "") + "</span>";
     }).join("");
     var html =
-      '<div class="legend" role="note" aria-label="Status legend"><span class="label">The dot:</span>' +
+      '<div class="legend" role="note" aria-label="Status and tier legend"><span class="label">Status &amp; tier:</span>' +
       items +
       '<span class="legend-item">' + dotHtml("None", 11, true) + "No status</span>" +
+      '<span class="legend-item">' + tierTag("Gud") + "Gud</span>" +
+      '<span class="legend-item">' + tierTag("Slop") + "Slop</span>" +
       '<span class="hint">' + (isPublic() ? "the dot shows each game\u2019s status" : "tap a dot to pick a status") + "</span></div>";
     els.legendTop.innerHTML = html;
   }
@@ -516,9 +518,21 @@
   }
 
   // ---------- rendering: rows ----------
+  // Tier icons (rows, legend, dot menu share these): Gud = purple
+  // star, Slop = gooey slime blob. The status dot beside them stays
+  // the colored status circle — toggling star <-> plain dot is just
+  // marking/unmarking Gud in the dot menu. Icon-only tags carry
+  // aria-labels so the meaning survives without the text.
+  function starIcon(size) {
+    return '<svg class="tiericon gudicon" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2.2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3l-6.2 3.8 1.6-7L2 9.4l7.1-.6z"/></svg>';
+  }
+  function slimeIcon(size) {
+    return '<svg class="tiericon slopicon" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2.7C9.8 7 4.4 11 4.4 15.2c0 4.2 3.4 7.1 7.6 7.1s7.6-2.9 7.6-7.1C19.6 11 14.2 7 12 2.7Z"/></svg>';
+  }
   function tierTag(tier) {
     if (tier === "Unrated") return "";
-    return '<span class="ttag ' + (tier === "Gud" ? "gud" : "slop") + '">' + escapeHtml(tier) + "</span>";
+    if (tier === "Gud") return '<span class="ttag gud" role="img" aria-label="Gud" title="Gud">' + starIcon(16) + "</span>";
+    return '<span class="ttag slop" role="img" aria-label="Slop" title="Slop">' + slimeIcon(16) + "</span>";
   }
 
   function rowHtml(g) {
@@ -763,13 +777,13 @@
     if (game.tier !== "Gud") {
       parts.push(menuButton(
         'data-pick-tier="Gud" role="menuitem" aria-label="Mark ' + escapeHtml(game.title) + ' as Gud"',
-        '<span class="tierdot gud" aria-hidden="true"></span><span class="grow">Mark as Gud</span>'
+        starIcon(13) + '<span class="grow">Mark as Gud</span>'
       ));
     }
     if (game.tier !== "Slop") {
       parts.push(menuButton(
         'data-pick-tier="Slop" role="menuitem" aria-label="Mark ' + escapeHtml(game.title) + ' as Slop"',
-        '<span class="tierdot slop" aria-hidden="true"></span><span class="grow">Mark as Slop</span>'
+        slimeIcon(13) + '<span class="grow">Mark as Slop</span>'
       ));
     }
     if (game.tier === "Gud") {
