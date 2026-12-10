@@ -508,8 +508,8 @@ h1 .handle { color: var(--accent-ink); }
 .dotmenu .divider { margin: 4px 0; border-top: 1px solid var(--border); }
 .dotmenu .tierdot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .dotmenu .tierdot.none { background: none; }
-.dotmenu .gudicon { color: var(--dot-replay); }
-.dotmenu .slopicon { color: var(--slop); }
+.dotmenu .gudicon { color: var(--dot-played); }
+.dotmenu .slopicon { color: var(--text); }
 
 #repoCredit { font-size: 11px; color: var(--faint); margin-top: 28px; }
 #repoCredit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
