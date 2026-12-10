@@ -5,7 +5,7 @@ contact_links:
     about: Click-by-click GitHub + Cloudflare Pages setup (start here)
   - name: Walkthrough
     url: https://github.com/Timbukto/game-library-template/blob/main/docs/walkthrough.md
-    about: Human + agent guide: backend, first snapshot, hosting, covers, upkeep
+    about: "Human + agent guide: backend, first snapshot, hosting, covers, upkeep"
   - name: Agent contract
     url: https://github.com/Timbukto/game-library-template/blob/main/AGENT.md
     about: The rules your AI agent follows to maintain the library
