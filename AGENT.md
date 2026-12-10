@@ -267,7 +267,7 @@ copy, never a second source of truth. It needs the optional
 `GOOGLE_SERVICE_ACCOUNT_JSON` + `SPREADSHEET_ID` env (unset → 500,
 everything else unaffected) and reports per-tab cellsChanged plus
 any Sheet rows beyond D1's max row left untouched. Mechanics and
-trigger snippet: SETUP.md Step G. Phone-triggered GitHub Actions
+trigger snippet: SETUP.md Step G. Remote-triggered GitHub Actions
 workflows (`d1-catalog`, `d1-export`) run the same INSERT/export
 steps with zero agent tokens and commit snapshot refreshes
 directly — treat those bot commits as ordinary refreshes
@@ -405,7 +405,7 @@ unless invoked. API keys come from env vars only (`SGDB_API_KEY`,
 - **Insert/delete/rename vs `covers.json`:** entries are keyed by
   normalized *title* (shared across platforms) and the fetcher
   never prunes. New game → no entry yet (blank placeholder) until
-  the next covers run (local `npm run covers`, or the phone covers
+  the next covers run (local `npm run covers`, or the remote covers
   Actions workflow on snapshot push); same title on another
   platform reuses its entry instantly. Removed game → its entry
   orphans harmlessly (delete the key by hand only when tidying).

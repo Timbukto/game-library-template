@@ -36,7 +36,7 @@ data/games.json  ── snapshot (committed to git; the site displays this)
 ## What you need
 
 - A **Google account** (for the Sheet — the default backend; the D1 backend needs no Google account for your data) and a **GitHub account** (for the repo and hosting). A **Cloudflare account** too if you want the private editable build (or the D1 backend); the public build also works on Netlify, GitHub Pages, or Vercel.
-- **Node 18+** (or Bun) on a machine that runs the tools. A laptop is easiest; the covers automation can be set up from a phone (Step 6).
+- **Node 18+** (or Bun) on a machine that runs the tools. A laptop is easiest; the covers automation can be set up entirely remotely (Step 6).
 - An **AI agent** with repo access and a way to read your backend (a Google Sheets connector for the Sheet, or Cloudflare/Wrangler credentials on its machine for D1). The agent does the building; you do the deciding. No agent? The manual CSV path in Step 2 works without one — it just takes longer.
 - Use a personal email you control for the accounts. If you have a separate work account on GitHub or Cloudflare, use a private/incognito window so the sessions don't mix.
 
@@ -193,9 +193,9 @@ SGDB_API_KEY=... npm run covers            # add --retry-missing to re-try misse
 
 This looks up each title on SteamGridDB and caches the thumbnail URL in `data/covers.json`, keyed by normalized title (so a game on two platforms shares one cover). Only new titles are looked up on later runs; misses are stored as `null`. The site shows a small cover beside each title when the file exists and a blank placeholder otherwise. Lookups use the first search match, so check obscure titles and fix any wrong entry by hand. Images are hotlinked from SteamGridDB's CDN.
 
-### No laptop? Set up automatic covers from your phone
+### No laptop? Set up automatic covers from anywhere
 
-The whole covers automation can be set up from a phone browser — no laptop, no local tools. The workflow runs on GitHub Actions whenever `data/games.json` changes, and you can also run it by hand.
+The whole covers automation can be set up remotely from any browser — no laptop, no local tools. The workflow runs on GitHub Actions whenever `data/games.json` changes, and you can also run it by hand.
 
 1. **Get a free SteamGridDB key** on your phone at [steamgriddb.com](https://www.steamgriddb.com/profile/preferences/api) (Profile → Preferences → API).
 2. **Add it as a repo secret.** In your repo: Settings → Secrets and variables → Actions → New repository secret. Name: `SGDB_API_KEY`. Value: the key from step 1.

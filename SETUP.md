@@ -314,10 +314,10 @@ remains one env var) until you delete it yourself.
     Agent-applied tier/status updates use `tools/db-update.mjs`
     (guarded UPDATEs, single or `--in` batch from an Export file);
     ordinary taps on the site need neither.
-11. **From your phone (GitHub Actions, no agent):** two manual
-    workflows ship in `.github/workflows/` — **D1 Catalog (phone)**
+11. **From anywhere — remote (GitHub Actions, no agent):** two manual
+    workflows ship in `.github/workflows/` — **D1 Catalog (remote)**
     (form: platform/title/date/notes/tier/status → INSERT → export
-    → commit) and **D1 Export Snapshot (phone)** (export → commit).
+    → commit) and **D1 Export Snapshot (remote)** (export → commit).
     One-time setup in your GitHub repo: Settings → Secrets and
     variables → Actions → add secret `CLOUDFLARE_API_TOKEN` (custom
     token, Account → D1 → Edit, scoped to this account) and
