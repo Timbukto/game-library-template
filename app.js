@@ -191,9 +191,8 @@
   }
 
   // Private-sync per-edit state: gameKey -> "saving" | "saved" | "failed".
-  // Shown in the sync label and as a small badge on the row; never silent.
+  // Shown as a small badge on the row; failures also surface via notice.
   var syncState = {};
-  var syncSavedAt = null;
   var retryPromise = null; // in-flight retryPendingSync() pass, if any
 
   // Cover thumbnails from data/covers.json (tools/fetch-covers.mjs), keyed
@@ -348,7 +347,7 @@
   // ---------- DOM refs ----------
   function $(id) { return document.getElementById(id); }
   var els = {};
-  ["subline", "syncLabel", "refreshBtn", "exportBtn", "exportCount", "importBtn", "importFile",
+  ["subline", "refreshBtn", "exportBtn", "exportCount", "importBtn", "importFile",
    "retryPendingBtn", "discardPendingBtn",
    "sheetLink", "notice", "legendTop", "viewTabs",
    "searchInput", "searchClear", "sortSelect", "platformChips", "countLeft", "countRight", "listContainer",
@@ -444,23 +443,7 @@
       // inside the controls panel (no duplicate header stat chips).
     }
 
-    var when = state.meta && state.meta.generatedAt ? new Date(state.meta.generatedAt) : null;
-    var pending = overlayFieldCount();
     var sc = syncCounts();
-    if (state.status === "loading") {
-      els.syncLabel.textContent = "Loading…";
-    } else if (when && !isNaN(when.getTime())) {
-      els.syncLabel.textContent =
-        "Snapshot " + when.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) +
-        (pending ? " · " + pending + " local change" + (pending === 1 ? "" : "s") + " pending" : "") +
-        (isSync() && sc.saving ? " · saving…" : "") +
-        (isSync() && sc.failed ? " · " + sc.failed + " not saved" : "") +
-        (isSync() && syncSavedAt && !sc.saving && !sc.failed
-          ? " · saved " + syncSavedAt.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
-          : "");
-    } else {
-      els.syncLabel.textContent = "No snapshot yet";
-    }
 
     if (isPublic()) {
       // Read-only implies none of the local/sync header controls:
@@ -980,9 +963,10 @@
         renderAll();
       }
       syncState[key] = "saved";
-      syncSavedAt = new Date();
       renderAll();
-      setNotice("Saved to " + STORE_THE + " ✓. The published snapshot refreshes once your agent regenerates it (see AGENT.md).", true);
+      // No success banner: the row's saved badge is confirmation
+      // enough (rapid marking shouldn't spam a banner per tap).
+      // Failures below still surface via setNotice.
       var savedKey = key;
       setTimeout(function () {
         if (syncState[savedKey] === "saved") { delete syncState[savedKey]; renderAll(); }
@@ -1115,7 +1099,6 @@
     }
     overlay = {};
     syncState = {};
-    syncSavedAt = null;
     saveOverlay(overlay);
     state.games = applyOverlay(state.snapshotGames);
     renderAll();
