@@ -164,8 +164,13 @@ D→`tier`, E→`status`, and translate values: `""` ↔ `Unrated`/`None`.)
    date_acquired --value <new>` single-field updates, or `--in`
    batch mode straight from an Export-changes/pending-writebacks
    file) over hand-written SQL, then apply + export-refresh as
-   above. Title renames are not supported by db-update (the title
-   is the guard) — rename via a separately verified SQL/agent flow.
+   above. Title renames go through the same tool:
+   `--new-title <new>` keeps the OLD title as the guard (and may
+   combine with a `--field` update in one statement). A rename
+   makes the old `covers.json` key orphan (new title misses until
+   the next covers run) and conflicts any browser-pending edits
+   recorded against the old title — by design; surface and
+   re-apply, never replay blindly.
 
 When you edit the snapshot locally with `games-cli.mjs set-tier` /
 `set-status`, it records the pending write-back for you — apply it in
@@ -353,11 +358,15 @@ allocation); (4) verify total +3; (5) update — `tools/db-update.mjs
 --platform Steam --sheet-row <allocated> --title "ZZ TEST Single
 Insert Delete Me" --field status --value Playing
 --expected-value None`, apply, SELECT (expect status Playing,
-version bumped, exactly 1 row changed); (6) remove all three with
-`tools/db-remove.mjs` (platform+allocated row+exact title from
-step results), one apply each — expect exactly 1 deletion +
-0-row verification SELECT per file; (7) verify original total
-and zero `ZZ TEST` rows; (8) export scratch only: Wrangler
+version bumped, exactly 1 row changed); (6) rename — `tools/db-update.mjs
+--platform Steam --sheet-row <allocated> --title "ZZ TEST Single
+Insert Delete Me" --new-title "ZZ TEST Renamed Delete Me"`, apply,
+SELECT (expect new title, exactly 1 row changed); (7) remove all
+three with `tools/db-remove.mjs` (platform+allocated row+current
+exact title from step results — the renamed title for the single
+row), one apply each — expect exactly 1 deletion +
+0-row verification SELECT per file; (8) verify original total
+and zero `ZZ TEST` rows; (9) export scratch only: Wrangler
 `--json` SELECT → `db/export.json`, `tools/sql-to-json.mjs --in
 db/export.json --out db/export-check.json`, then
 `games-cli validate/stats --file db/export-check.json`. No git
