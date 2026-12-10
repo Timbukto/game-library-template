@@ -366,14 +366,29 @@
   }
 
   // ---------- rendering: header, legend, tabs, chips ----------
-  function dotHtml(status, size, hollow) {
+  var STAR_PATH = "M12 2.2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3l-6.2 3.8 1.6-7L2 9.4l7.1-.6z";
+  function dotHtml(status, size, hollow, tier) {
     size = size || 10;
+    var gud = tier === "Gud";
     if (status === "None") {
+      if (gud) {
+        // Gud + no status: hollow star outline, matching the hollow
+        // circle "No status" marker's shape language (faint ring).
+        var ns = size + 3;
+        return '<svg class="dot gud-dot" width="' + ns + '" height="' + ns + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="color:var(--faint);opacity:0.7"><path d="' + STAR_PATH + '" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+      }
       // Faint hollow ring everywhere (rows, legend, dot menu) — the
       // same quiet "no status" marker in each context, never an
       // invisible empty span that reads as a missing/broken row.
       var s = Math.max(6, size - 3);
       return '<span class="dot hollow" aria-hidden="true" style="width:' + s + 'px;height:' + s + 'px"></span>';
+    }
+    if (gud) {
+      // Gud: star-shaped marker in the STATUS color (gold star =
+      // played favorite, purple star = replay favorite, green/blue
+      // likewise). Slightly oversized vs the circle for optical mass.
+      var gs = size + 3;
+      return '<svg class="dot gud-dot" width="' + gs + '" height="' + gs + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="color:' + STATUS_VAR[status] + '"><path d="' + STAR_PATH + '" fill="currentColor"/></svg>';
     }
     return '<span class="dot" aria-hidden="true" style="width:' + size + 'px;height:' + size + 'px;background:' + STATUS_VAR[status] + '"></span>';
   }
@@ -387,7 +402,7 @@
       '<div class="legend" role="note" aria-label="Status and tier legend"><span class="label">Status &amp; tier:</span>' +
       items +
       '<span class="legend-item">' + dotHtml("None", 11, true) + "No status</span>" +
-      '<span class="legend-item">' + tierTag("Gud") + "Gud</span>" +
+      '<span class="legend-item"><span style="color:var(--dot-replay)">' + starIcon(14) + "</span>Gud — star in your status color</span>" +
       '<span class="legend-item">' + tierTag("Slop") + "Slop</span>" +
       '<span class="hint">' + (isPublic() ? "the dot shows each game\u2019s status" : "tap a dot to pick a status") + "</span></div>";
     els.legendTop.innerHTML = html;
@@ -524,14 +539,16 @@
   // marking/unmarking Gud in the dot menu. Icon-only tags carry
   // aria-labels so the meaning survives without the text.
   function starIcon(size) {
-    return '<svg class="tiericon gudicon" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2.2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3l-6.2 3.8 1.6-7L2 9.4l7.1-.6z"/></svg>';
+    return '<svg class="tiericon gudicon" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="' + STAR_PATH + '"/></svg>';
   }
   function slimeIcon(size) {
     return '<svg class="tiericon slopicon" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2.7C9.8 7 4.4 11 4.4 15.2c0 4.2 3.4 7.1 7.6 7.1s7.6-2.9 7.6-7.1C19.6 11 14.2 7 12 2.7Z"/></svg>';
   }
   function tierTag(tier) {
     if (tier === "Unrated") return "";
-    if (tier === "Gud") return '<span class="ttag gud" role="img" aria-label="Gud" title="Gud">' + starIcon(16) + "</span>";
+    // Gud is shown by the star-shaped status dot (see dotHtml), not
+    // a tag — a second star here would just duplicate the signal.
+    if (tier === "Gud") return "";
     return '<span class="ttag slop" role="img" aria-label="Slop" title="Slop">' + slimeIcon(16) + "</span>";
   }
 
@@ -543,14 +560,14 @@
       // Read-only: a plain (non-interactive) dot — no menu, no write path.
       dot =
         '<span class="dotbtn-static" role="img" aria-label="Status of ' + escapeHtml(g.title) +
-        ": " + escapeHtml(g.status) + '">' + dotHtml(g.status, 10) + "</span>";
+        ": " + escapeHtml(g.status) + '">' + dotHtml(g.status, 10, false, g.tier) + "</span>";
     } else {
       var label = g.status === "None"
         ? "Set a status for " + g.title + " — currently no status; tap to choose a status"
         : "Status of " + g.title + ": " + g.status + "; tap to change it";
       dot =
         '<button type="button" class="dotbtn" data-dot aria-haspopup="menu" aria-expanded="false" aria-label="' + escapeHtml(label) + '">' +
-        dotHtml(g.status, 10) +
+        dotHtml(g.status, 10, false, g.tier) +
         "</button>";
     }
     var badge = st === "saving" ? '<span class="syncbadge saving">saving…</span>'
@@ -762,7 +779,7 @@
       parts.push(menuButton(
         'data-pick-status="' + escapeHtml(s) + '" aria-checked="' + current + '" role="menuitemradio"' +
           (current ? ' class="current"' : ""),
-        dotHtml(s, 10) + '<span class="grow">' + escapeHtml(s) + "</span>" + (current ? '<span aria-hidden="true">✓</span>' : "")
+        dotHtml(s, 10, false, game.tier) + '<span class="grow">' + escapeHtml(s) + "</span>" + (current ? '<span aria-hidden="true">✓</span>' : "")
       ));
     });
     parts.push('<div class="divider" aria-hidden="true"></div>');
@@ -770,7 +787,7 @@
       var current = game.status === "None";
       parts.push(menuButton(
         'data-pick-status="None" aria-checked="' + current + '" role="menuitemradio"' + (current ? ' class="current"' : ""),
-        dotHtml("None", 13, true) + '<span class="grow">No status</span>' + (current ? '<span aria-hidden="true">✓</span>' : "")
+        dotHtml("None", 13, true, game.tier) + '<span class="grow">No status</span>' + (current ? '<span aria-hidden="true">✓</span>' : "")
       ));
     })();
     parts.push('<div class="divider" aria-hidden="true"></div>');
