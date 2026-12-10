@@ -348,7 +348,7 @@
   // ---------- DOM refs ----------
   function $(id) { return document.getElementById(id); }
   var els = {};
-  ["subline", "statsChips", "syncLabel", "refreshBtn", "exportBtn", "exportCount", "importBtn", "importFile",
+  ["subline", "syncLabel", "refreshBtn", "exportBtn", "exportCount", "importBtn", "importFile",
    "retryPendingBtn", "discardPendingBtn",
    "sheetLink", "notice", "legendTop", "legendFoot", "viewTabs", "shelfSection", "shelfList", "shelfSeeAll",
    "searchInput", "searchClear", "sortSelect", "platformChips", "countLeft", "countRight", "listContainer",
@@ -394,7 +394,6 @@
     var d = state.derived;
     if (!d || d.total === 0) {
       els.subline.textContent = "Your games across every platform, synced from " + STORE_YOUR + ".";
-      els.statsChips.innerHTML = "";
     } else {
       els.subline.innerHTML =
         "<strong>" + d.total + " games</strong> across " + d.platforms.length +
@@ -405,9 +404,8 @@
           : isSync()
             ? "Tap a dot to change either one; edits save straight to " + STORE_THE + "."
             : "Tap a dot to change either one; export the changes for your agent to write back to " + STORE_YOUR + ".");
-      els.statsChips.innerHTML = d.platforms.map(function (p) {
-        return '<span class="stat-chip"><b>' + d.platformCounts[p] + "</b> " + escapeHtml(p) + "</span>";
-      }).join("");
+      // Per-platform counts live once, in the Platform filter row
+      // inside the controls panel (no duplicate header stat chips).
     }
 
     var when = state.meta && state.meta.generatedAt ? new Date(state.meta.generatedAt) : null;
@@ -567,7 +565,14 @@
 
   function renderShelf() {
     var show = state.view === "all" && state.games.length > 0;
-    var q = queueGames();
+    // Shelf preview respects platform + search like the list below
+    // it, so "See all" lands on the same queue the preview showed.
+    var shelfQuery = state.query.trim().toLowerCase();
+    var q = queueGames().filter(function (g) {
+      if (state.platform !== "All" && g.platform !== state.platform) return false;
+      if (shelfQuery && g.title.toLowerCase().indexOf(shelfQuery) === -1) return false;
+      return true;
+    });
     if (!show || q.length === 0) {
       els.shelfSection.hidden = true;
       return;
