@@ -5,13 +5,15 @@
 # still no write path, no sync client; see SETUP.md Step G).
 # Git-connected dashboard deploys use the dashboard build settings in
 # SETUP.md; this file is for Wrangler CLI deploys of the same variant.
-# D1 backend (read-only live reads): uncomment after creating the
-# database and binding it in the dashboard (Settings -> Bindings,
-# variable DB) — dashboard deploys use the binding, not this block.
+name = "game-library"
+compatibility_date = "2025-01-01"
+pages_build_output_dir = "dist-public"
+
+# D1 backend (read-only live reads) for Wrangler CLI deploys only
+# (dashboard deploys use Settings -> Bindings, variable DB). Uncomment
+# after creating the database and pasting the real database_id; this
+# block intentionally comes last so uncommenting is safe.
 # [[d1_databases]]
 # binding = "DB"
 # database_name = "game-library"
 # database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
-name = "game-library"
-compatibility_date = "2025-01-01"
-pages_build_output_dir = "dist-public"
