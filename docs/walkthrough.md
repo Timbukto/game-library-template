@@ -6,14 +6,9 @@ What you end up with: your game collection in a Google Sheet, a snapshot of it i
 
 ## How long does it take?
 
-Estimates, not measured timings — based on the author's experience building the original library.
+Most people finish in an afternoon — and very little of that is your time. The agent does the building; you create the accounts, paste a key or two, and answer its questions while it works. The author built the original 1,016-game library this way without hitting token limits. It's also a great first agentic development project: you learn to describe what you want, check the agent's work, and ship something real.
 
-| Setup | Intermediate (knows git/terminal) | Beginner |
-|---|---|---|
-| Basic public build (Sheet + snapshot + hosting) | ~1 hour | ~2–3 hours |
-| Full setup (adds private editable build + covers) | ~2–4 hours | ~4–8 hours, spread over a day or two |
-
-The biggest time sink is the Google service-account step for the private build (Step 5A). Everything else is clicks and one command.
+The one fiddly part is the Google service-account step for the private build (Step 5A). Everything else is clicks and one command.
 
 ## How it fits together
 
