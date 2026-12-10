@@ -1,24 +1,33 @@
 #!/usr/bin/env node
-// Generate guarded UPDATE(s) for tier/status changes in the
-// D1/SQLite backend (db/schema.sql) — the agent-side counterpart
-// of the private Worker's tap path. Every UPDATE is pinned by
+// Generate guarded UPDATE(s) for game fields in the D1/SQLite
+// backend (db/schema.sql) — the agent-side counterpart of the
+// private Worker's tap path, for tier/status/notes/date changes
+// made outside the web UI. Every UPDATE is title-guarded exactly
+// like the Worker write-back contract (AGENT.md): pinned by
 // platform + sheet_row + exact title, plus the expected current
-// value when provided, so a moved/stale row updates 0 rows
-// instead of corrupting another game:
+// value when given, so a moved/stale row updates 0 rows instead
+// of corrupting another game. Title renames are deliberately NOT
+// supported here (the title is the guard; rename via SQL/agent
+// flow with its own verification, then export-refresh):
 //
 //   node tools/db-update.mjs --platform Steam --sheet-row 2 \
-//     --title "Hades" --tier Gud --expected-tier Slop --out db/upd.sql
+//     --title "Hades" --field tier --value Gud \
+//     --expected-value Slop --out db/upd.sql
 //   wrangler d1 execute <database-name> --remote --file=db/upd.sql
 //   # then export-refresh the snapshot (tools/sql-to-json.mjs, AGENT.md)
+//
+// Fields: tier | status | notes | date_acquired. Empty --value
+// clears the field (tier -> Unrated, status -> None, notes/date
+// -> ""). Tier/status values are enum-validated. --expected-value
+// is canonicalized the same way ("" expects the cleared form).
 //
 // Batch mode (--in changes.json) accepts the same shapes the rest
 // of the app emits — an Export-changes file ({changes:[...]}), a
 // pending-writebacks file ({writebacks:[...]}), or a plain array
 // of {platform, sheetRow|sheet_row, title|expectedTitle, field,
-// value, expectedValue} / {tier, status, expectedTier,
-// expectedStatus} items — and emits one guarded UPDATE (+ verify
-// SELECT) per item in a single file for one Wrangler apply.
-// Sheet-form values ("" = Unrated/None) are canonicalized.
+// value, expectedValue} / {tier, status, notes, dateAcquired,
+// expectedTier, expectedStatus, ...} items — and emits one
+// guarded UPDATE (+ verify SELECT) per item in a single file.
 // Zero dependencies; Node >= 18.
 
 import { readFile, writeFile } from "node:fs/promises";
@@ -33,9 +42,11 @@ const inFile = arg("--in", "");
 
 const TIERS = new Set(["Gud", "Slop", "Unrated"]);
 const STATUSES = new Set(["None", "Up next", "Playing", "Played", "Replay"]);
-const USAGE = 'usage: node tools/db-update.mjs --platform <P> --sheet-row <N> --title <Exact> [--tier V] [--status V] [--expected-tier V] [--expected-status V] [--out file.sql]  |  --in <changes.json> [--out file.sql]';
+const FIELDS = ["tier", "status", "notes", "date_acquired"];
+const USAGE = 'usage: node tools/db-update.mjs --platform <P> --sheet-row <N> --title <Exact> --field <tier|status|notes|date_acquired> --value <V> [--expected-value <V>] [--out file.sql]  |  --in <changes.json> [--out file.sql]';
 
 function canonical(field, value) {
+  if (field === "notes" || field === "date_acquired") return String(value ?? "");
   const v = String(value ?? "").trim();
   if (v === "") return field === "tier" ? "Unrated" : "None";
   return v;
@@ -48,6 +59,36 @@ function validateEnum(field, value, label, it) {
   }
   return value;
 }
+function normalizeItem(raw) {
+  const it = {
+    platform: String(raw?.platform ?? "").trim(),
+    sheetRow: Number(raw?.sheetRow ?? raw?.sheet_row),
+    title: String(raw?.title ?? raw?.expectedTitle ?? "").trim(),
+    sets: {},
+    expected: {},
+  };
+  if (raw?.field !== undefined) {
+    const f = String(raw.field);
+    it.sets[f] = raw.value;
+    if (raw.expectedValue !== undefined) it.expected[f] = raw.expectedValue;
+  }
+  for (const f of FIELDS) {
+    if (raw?.[f] !== undefined) it.sets[f] = raw[f];
+  }
+  if (raw?.dateAcquired !== undefined && it.sets.date_acquired === undefined) {
+    it.sets.date_acquired = raw.dateAcquired;
+  }
+  const expectedKeys = {
+    tier: raw?.expectedTier,
+    status: raw?.expectedStatus,
+    notes: raw?.expectedNotes,
+    date_acquired: raw?.expectedDateAcquired ?? raw?.expectedDate_acquired,
+  };
+  for (const f of FIELDS) {
+    if (expectedKeys[f] !== undefined) it.expected[f] = expectedKeys[f];
+  }
+  return it;
+}
 
 let items;
 if (inFile) {
@@ -59,67 +100,68 @@ if (inFile) {
     console.error(`✗ ${inFile}: expected an array, {changes:[...]}, or {writebacks:[...]}`);
     process.exit(2);
   }
-  items = rawItems.map((g) => {
-    const it = {
-      platform: String(g?.platform ?? "").trim(),
-      sheetRow: Number(g?.sheetRow ?? g?.sheet_row),
-      title: String(g?.title ?? g?.expectedTitle ?? "").trim(),
-      tier: g?.tier !== undefined ? String(g.tier) : undefined,
-      status: g?.status !== undefined ? String(g.status) : undefined,
-      expectedTier: g?.expectedTier !== undefined ? String(g.expectedTier) : undefined,
-      expectedStatus: g?.expectedStatus !== undefined ? String(g.expectedStatus) : undefined,
-    };
-    if (g?.field === "tier" || g?.field === "status") {
-      it[g.field] = canonical(g.field, g.value);
-      if (g.expectedValue !== undefined) {
-        it[g.field === "tier" ? "expectedTier" : "expectedStatus"] = canonical(g.field, g.expectedValue);
-      }
-    }
-    return it;
-  });
+  items = rawItems.map(normalizeItem);
 } else {
-  items = [{
-    platform: String(arg("--platform", "")).trim(),
-    sheetRow: Number(arg("--sheet-row", "")),
-    title: String(arg("--title", "")).trim(),
-    tier: arg("--tier", undefined),
-    status: arg("--status", undefined),
-    expectedTier: arg("--expected-tier", undefined),
-    expectedStatus: arg("--expected-status", undefined),
-  }];
+  const field = String(arg("--field", "")).trim();
+  if (!FIELDS.includes(field)) {
+    console.error(`bad --field ${JSON.stringify(field)} (expected ${FIELDS.join("|")})`);
+    console.error(USAGE);
+    process.exit(2);
+  }
+  if (!args.includes("--value")) {
+    console.error("missing --value (pass --value \"\" to clear the field)");
+    console.error(USAGE);
+    process.exit(2);
+  }
+  const it = normalizeItem({
+    platform: arg("--platform", ""),
+    sheet_row: arg("--sheet-row", ""),
+    title: arg("--title", ""),
+    field,
+    value: arg("--value", ""),
+    expectedValue: args.includes("--expected-value") ? arg("--expected-value", "") : undefined,
+  });
+  items = [it];
 }
 for (const it of items) {
   if (!it.platform || !it.title || !Number.isInteger(it.sheetRow) || it.sheetRow < 2) {
     console.error(USAGE);
     process.exit(2);
   }
-  if (it.tier === undefined && it.status === undefined) {
-    console.error(`✗ ${it.platform} row ${it.sheetRow} (${it.title}): nothing to update (need tier and/or status)`);
+  if (!Object.keys(it.sets).length) {
+    console.error(`✗ ${it.platform} row ${it.sheetRow} (${it.title}): nothing to update (need --field/--value or tier/status/notes/date_acquired)`);
     process.exit(2);
   }
-  if (it.tier !== undefined) it.tier = validateEnum("tier", canonical("tier", it.tier), "tier", it);
-  if (it.status !== undefined) it.status = validateEnum("status", canonical("status", it.status), "status", it);
-  if (it.expectedTier !== undefined) it.expectedTier = validateEnum("tier", canonical("tier", it.expectedTier), "expectedTier", it);
-  if (it.expectedStatus !== undefined) it.expectedStatus = validateEnum("status", canonical("status", it.expectedStatus), "expectedStatus", it);
+  for (const f of FIELDS) {
+    if (it.sets[f] !== undefined) it.sets[f] = canonical(f, it.sets[f]);
+    if (it.expected[f] !== undefined) it.expected[f] = canonical(f, it.expected[f]);
+    if ((f === "tier" || f === "status") && it.sets[f] !== undefined) {
+      validateEnum(f, it.sets[f], f, it);
+    }
+    if ((f === "tier" || f === "status") && it.expected[f] !== undefined) {
+      validateEnum(f, it.expected[f], "expected-" + f, it);
+    }
+  }
 }
 
 function sqlString(value) {
   return "'" + String(value ?? "").replaceAll("'", "''") + "'";
 }
 function updateSql(it) {
-  const sets = [];
-  if (it.tier !== undefined) sets.push("tier = " + sqlString(it.tier));
-  if (it.status !== undefined) sets.push("status = " + sqlString(it.status));
+  const present = FIELDS.filter((f) => it.sets[f] !== undefined);
+  const sets = present.map((f) => `${f} = ${sqlString(it.sets[f])}`);
   sets.push("version = version + 1", "updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')");
   let where =
     "platform = " + sqlString(it.platform) +
     " AND sheet_row = " + String(it.sheetRow) +
     " AND title = " + sqlString(it.title);
-  if (it.expectedTier !== undefined) where += " AND tier = " + sqlString(it.expectedTier);
-  if (it.expectedStatus !== undefined) where += " AND status = " + sqlString(it.expectedStatus);
+  for (const f of FIELDS) {
+    if (it.expected[f] !== undefined) where += ` AND ${f} = ${sqlString(it.expected[f])}`;
+  }
   return "UPDATE games SET " + sets.join(", ") + " WHERE " + where + ";\n" +
-    "SELECT platform, sheet_row, title, tier, status, version FROM games WHERE " +
-    "platform = " + sqlString(it.platform) + " AND sheet_row = " + String(it.sheetRow) + ";";
+    "SELECT platform, sheet_row, title, " + [...present, "version"].join(", ") +
+    " FROM games WHERE platform = " + sqlString(it.platform) +
+    " AND sheet_row = " + String(it.sheetRow) + ";";
 }
 
 const sql =
