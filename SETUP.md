@@ -156,8 +156,11 @@ On the existing `game-library` project → Settings → Builds:
 **Build output directory** `dist-public`. Redeploy. Until you do this
 step the live public site still serves the repo root (local mode with
 browser-only edits). After it: no edit menu/export, no write endpoint,
-snapshot served without Notes/Sheet ID (the "Open the Sheet" link
-remains, per the owner's Dec 8 decision).
+snapshot served without Notes/Sheet ID, and the generated public
+`config.js` blanks both the Sheet ID and URL, so there is no "Open the
+Sheet" link on the public site (that link exists only on the private
+build; an earlier Dec 8 decision to keep it public was superseded by
+the shipped build behavior).
 
 ### Step F — Verify (acceptance checklist)
 
