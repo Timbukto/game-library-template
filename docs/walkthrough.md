@@ -96,7 +96,7 @@ To just look at the UI first, open the site with `?data=./data/games.example.jso
 Run the test suite before you trust a snapshot:
 
 ```
-node --test tools/worker.test.mjs tools/worker-d1.test.mjs tools/db-tools.test.mjs tools/db-insert.test.mjs tools/games-endpoint.test.mjs tools/sync-sheet.test.mjs tools/app-pending.test.mjs tools/build-variant.test.mjs tools/fetch-covers.test.mjs tools/import-steam.test.mjs
+node --test tools/worker.test.mjs tools/worker-d1.test.mjs tools/db-tools.test.mjs tools/db-insert.test.mjs tools/db-remove.test.mjs tools/db-update.test.mjs tools/games-endpoint.test.mjs tools/sync-sheet.test.mjs tools/snapshot-diff.test.mjs tools/app-pending.test.mjs tools/build-variant.test.mjs tools/fetch-covers.test.mjs tools/import-steam.test.mjs
 ```
 
 `tools/testdata/*.csv` exercises the converter's edge cases (Notable/Legendary/Demo tiers, quoted commas).
@@ -277,11 +277,11 @@ Don't refresh mid-burst or while intended edits are still only pending in a brow
 
 **Snapshot PR flow.** Refreshes go on a branch named `agent/snapshot-YYYY-MM-DD`, committing **only** `data/games.json`. Push the branch — Cloudflare builds a preview deployment URL — and merge to `main` only after you approve the preview (or explicitly tell the agent to ship). Production deploys automatically on merge to `main`. Never force-push. Never commit `data/pending-writebacks.json`, Sheet CSV scratch folders, or `.env*` files (all git-ignored; if one shows in `git status`, stop and fix the ignore — don't force-add).
 
-**Cataloging new purchases.** When you buy/get a game: append it to the correct tab in the Sheet (title, date acquired if known, notes if useful; tier/status only if you say so), then refresh the snapshot. One appended row per base game in a bundle; DLC/season pass goes in Notes unless you say otherwise. Don't add wishlist titles to the Sheet. (On D1: one `tools/db-insert.mjs` INSERT per game + export refresh instead — Step 5F.)
+**Cataloging new purchases.** When you buy/get a game: append it to the correct tab in the Sheet (title, date acquired if known, notes if useful; tier/status only if you say so), then refresh the snapshot. One appended row per base game in a bundle; DLC/season pass goes in Notes unless you say otherwise. Don't add wishlist titles to the Sheet. (On D1: one `tools/db-insert.mjs` INSERT per game + export refresh instead — Step 5F. Removals and agent-made tier/status/notes edits use the matching guarded `tools/db-remove.mjs` / `tools/db-update.mjs` the same way.)
 
 **Shopping dedupe — before you buy.** Refresh first if the snapshot may be stale (on D1: always export first). The agent greps the snapshot (title lines only — never dump the library into context): exact title on the intended platform, then variants (punctuation/accents stripped; edition words removed; distinctive-token/franchise search). It reports three buckets — **already owned** (same platform), **owned elsewhere / near match** (other platform, port/remaster/edition — distinct purchases, your call), **not found** (suggests the target tab). Checkout/payment is always yours.
 
-**Routine edits need no agent.** Private-site taps post one diff entry each to the Worker, which title-checks, writes, and reads back server-side. For bulk edits, one Export batch (≤ 50/post) beats many live taps. If the Worker is unreachable, the UI says so plainly and keeps the edit browser-local marked "not saved" — Export produces the same diff shape for your agent to apply.
+**Routine edits need no agent.** Private-site taps post one diff entry each to the Worker, which title-checks, writes, and reads back server-side. For bulk edits, one Export batch (≤ 50/post) beats many live taps (on D1 the agent applies such a batch with `tools/db-update.mjs --in`). If the Worker is unreachable, the UI says so plainly and keeps the edit browser-local marked "not saved" — Export produces the same diff shape for your agent to apply.
 
 **Token-efficient operation.** Data moves machine-to-machine; the agent reads summaries, never bulk data. The full rules — including how to capture a fresh snapshot from a Worker response without flooding context — live in [AGENT.md](../AGENT.md).
 

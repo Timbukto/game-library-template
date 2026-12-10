@@ -584,10 +584,11 @@ If this folder lives in a GitHub repo deployed by Cloudflare Pages
 - `notes` are stripped from the public build/snapshot, displayed on
   the private build only, and searchable by you via the CLI JSON.
 - Tests run locally (and in GitHub Actions, `.github/workflows/test.yml`):
-  `node --test tools/worker.test.mjs tools/worker-d1.test.mjs tools/db-tools.test.mjs tools/db-insert.test.mjs tools/db-remove.test.mjs tools/db-update.test.mjs tools/games-endpoint.test.mjs tools/sync-sheet.test.mjs tools/app-pending.test.mjs tools/build-variant.test.mjs tools/fetch-covers.test.mjs tools/import-steam.test.mjs`
-  (covers/import-steam cover their tools; worker-d1/db-tools/games-
-  endpoint/sync-sheet run the D1 SQL against real SQLite and need
-  Node 22+ for `node:sqlite`).
+  `node --test tools/worker.test.mjs tools/worker-d1.test.mjs tools/db-tools.test.mjs tools/db-insert.test.mjs tools/db-remove.test.mjs tools/db-update.test.mjs tools/games-endpoint.test.mjs tools/sync-sheet.test.mjs tools/snapshot-diff.test.mjs tools/app-pending.test.mjs tools/build-variant.test.mjs tools/fetch-covers.test.mjs tools/import-steam.test.mjs`
+  (covers/import-steam/snapshot-diff cover their tools; worker-d1/
+  db-tools/db-insert/db-remove/db-update/games-endpoint/sync-sheet
+  run the D1 SQL against real SQLite and need Node 22+ for
+  `node:sqlite`).
   `tools/testdata/*.csv` exercises the converter's edge cases
   (Notable/Legendary/Demo tiers, quoted commas). Re-run:
 
