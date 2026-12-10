@@ -398,8 +398,8 @@ h1 .handle { color: var(--accent-ink); }
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
-.ttag.gud { background: none; color: var(--dot-replay); padding: 1px; line-height: 0; }
 .ttag.slop { background: none; color: var(--slop); padding: 1px; line-height: 0; }
+.gud-dot { vertical-align: middle; }
 .tiericon { display: block; flex: none; }
 .date {
   display: none;
