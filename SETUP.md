@@ -311,6 +311,9 @@ remains one env var) until you delete it yourself.
     game works the same way in reverse: `tools/db-remove.mjs
     --platform .. --sheet-row .. --title ..` generates a guarded
     DELETE (platform+row+exact title), apply + export-refresh.
+    Agent-applied tier/status updates use `tools/db-update.mjs`
+    (guarded UPDATEs, single or `--in` batch from an Export file);
+    ordinary taps on the site need neither.
 11. **From your phone (GitHub Actions, no agent):** two manual
     workflows ship in `.github/workflows/` — **D1 Catalog (phone)**
     (form: platform/title/date/notes/tier/status → INSERT → export

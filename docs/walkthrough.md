@@ -336,7 +336,7 @@ Also: never claim an edit "synced" before the Worker's read-back (`status: "ok"`
 | `data/pending-writebacks.json` | Created by `games-cli.mjs set-*`; agent applies then clears |
 | `tools/csv-to-json.mjs` | Sheet tab CSVs → snapshot, with tier/status normalization |
 | `tools/json-to-sql.mjs` / `tools/sql-to-json.mjs` | D1 backend: snapshot → seed SQL (initial seed) / wrangler export → snapshot |
-| `tools/db-insert.mjs` / `tools/db-remove.mjs` | D1 backend: allocation-safe INSERT for a newly bought game / guarded DELETE for removing one |
+| `tools/db-insert.mjs` / `tools/db-remove.mjs` / `tools/db-update.mjs` | D1 backend: allocation-safe INSERT for a newly bought game / guarded DELETE for removing one / guarded tier-status UPDATEs |
 | `tools/games-cli.mjs` | Stats/search/validate/set-tier/set-status for the agent |
 | `tools/build-variant.mjs` | Builds the public (read-only) or private (sync) deployment dir |
 | `tools/fetch-covers.mjs` | Optional: caches SteamGridDB cover thumbnails in `data/covers.json` |

@@ -159,7 +159,10 @@ D→`tier`, E→`status`, and translate values: `""` ↔ `Unrated`/`None`.)
 
    With no `expectedValue` in the change, drop the last AND term (title
    guard only), mirroring the Worker. Never blind-UPDATE by id/row
-   without the title (and expected-value) terms.
+   without the title (and expected-value) terms. Prefer generating
+   these with `tools/db-update.mjs` (single flags, or `--in` batch
+   mode straight from an Export-changes/pending-writebacks file)
+   over hand-written SQL, then apply + export-refresh as above.
 
 When you edit the snapshot locally with `games-cli.mjs set-tier` /
 `set-status`, it records the pending write-back for you — apply it in
@@ -371,6 +374,15 @@ unless invoked. API keys come from env vars only (`SGDB_API_KEY`,
   warning alone as a site failure. First search match wins, so
   spot-check obscure titles and fix wrong entries in `covers.json`
   by hand.
+- **Insert/delete/rename vs `covers.json`:** entries are keyed by
+  normalized *title* (shared across platforms) and the fetcher
+  never prunes. New game → no entry yet (blank placeholder) until
+  the next covers run (local `npm run covers`, or the phone covers
+  Actions workflow on snapshot push); same title on another
+  platform reuses its entry instantly. Removed game → its entry
+  orphans harmlessly (delete the key by hand only when tidying).
+  Renamed title → new key is a miss until the next fetch, old key
+  orphans. Tier/status updates never affect covers.
 - **Steam import** (`npm run steam -- --dry-run` first, then
   `npm run steam`; `tools/import-steam.mjs`): append-only merge of
   owned Steam games into `data/games.json` (existing tier/status/
@@ -565,7 +577,7 @@ If this folder lives in a GitHub repo deployed by Cloudflare Pages
 - `notes` are stripped from the public build/snapshot, displayed on
   the private build only, and searchable by you via the CLI JSON.
 - Tests run locally (and in GitHub Actions, `.github/workflows/test.yml`):
-  `node --test tools/worker.test.mjs tools/worker-d1.test.mjs tools/db-tools.test.mjs tools/db-insert.test.mjs tools/db-remove.test.mjs tools/games-endpoint.test.mjs tools/sync-sheet.test.mjs tools/app-pending.test.mjs tools/build-variant.test.mjs tools/fetch-covers.test.mjs tools/import-steam.test.mjs`
+  `node --test tools/worker.test.mjs tools/worker-d1.test.mjs tools/db-tools.test.mjs tools/db-insert.test.mjs tools/db-remove.test.mjs tools/db-update.test.mjs tools/games-endpoint.test.mjs tools/sync-sheet.test.mjs tools/app-pending.test.mjs tools/build-variant.test.mjs tools/fetch-covers.test.mjs tools/import-steam.test.mjs`
   (covers/import-steam cover their tools; worker-d1/db-tools/games-
   endpoint/sync-sheet run the D1 SQL against real SQLite and need
   Node 22+ for `node:sqlite`).
