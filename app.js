@@ -367,10 +367,18 @@
 
   // ---------- rendering: header, legend, tabs, chips ----------
   var STAR_PATH = "M12 2.2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3l-6.2 3.8 1.6-7L2 9.4l7.1-.6z";
+  var SLIME_PATH = "M12 2.7C9.8 7 4.4 11 4.4 15.2c0 4.2 3.4 7.1 7.6 7.1s7.6-2.9 7.6-7.1C19.6 11 14.2 7 12 2.7Z";
   function dotHtml(status, size, hollow, tier) {
     size = size || 10;
     var gud = tier === "Gud";
+    var slop = tier === "Slop";
     if (status === "None") {
+      if (slop) {
+        // Slop + no status: hollow blob outline, matching the hollow
+        // circle/star "No status" markers' shape language.
+        var bs = size + 5;
+        return '<svg class="dot slop-dot" width="' + bs + '" height="' + bs + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="color:var(--faint);opacity:0.7"><path d="' + SLIME_PATH + '" fill="none" stroke="currentColor" stroke-width="3"/></svg>';
+      }
       if (gud) {
         // Gud + no status: hollow star outline, matching the hollow
         // circle "No status" marker's shape language (faint ring).
@@ -392,6 +400,14 @@
       var gs = size + 5;
       return '<svg class="dot gud-dot" width="' + gs + '" height="' + gs + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="color:' + STATUS_VAR[status] + '"><path d="' + STAR_PATH + '" fill="currentColor"/></svg>';
     }
+    if (slop) {
+      // Slop: blob-shaped marker in the STATUS color — shape encodes
+      // tier, color encodes status, for every tier. A Slop game
+      // you're still trying out shows its Playing/Up next color on
+      // the blob instead of hiding status behind the tier tag.
+      var bs2 = size + 5;
+      return '<svg class="dot slop-dot" width="' + bs2 + '" height="' + bs2 + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="color:' + STATUS_VAR[status] + '"><path d="' + SLIME_PATH + '" fill="currentColor"/></svg>';
+    }
     return '<span class="dot" aria-hidden="true" style="width:' + size + 'px;height:' + size + 'px;background:' + STATUS_VAR[status] + '"></span>';
   }
 
@@ -405,7 +421,7 @@
       items +
       '<span class="legend-item">' + dotHtml("None", 11, true) + "No status</span>" +
       '<span class="legend-item"><span style="color:var(--dot-played)">' + starIcon(16) + "</span>Gud — star in your status color</span>" +
-      '<span class="legend-item">' + tierTag("Slop") + "Slop</span>" +
+      '<span class="legend-item"><span style="color:var(--text)">' + slimeIcon(16) + "</span>Slop</span>" +
       '<span class="hint">' + (isPublic() ? "the dot shows each game\u2019s status" : "tap a dot to pick a status") + "</span></div>";
     els.legendTop.innerHTML = html;
   }
@@ -535,24 +551,20 @@
   }
 
   // ---------- rendering: rows ----------
-  // Tier icons (rows, legend, dot menu share these): Gud = purple
-  // star, Slop = gooey slime blob. The status dot beside them stays
-  // the colored status circle — toggling star <-> plain dot is just
-  // marking/unmarking Gud in the dot menu. Icon-only tags carry
-  // aria-labels so the meaning survives without the text.
+  // Tier marker shapes are drawn by dotHtml: star = Gud, blob =
+  // Slop, circle = otherwise (fill = status color; hollow outline
+  // when no status). Toggling star/blob <-> plain dot is just
+  // marking/unmarking the tier in the dot menu. These representative
+  // glyphs serve the legend + dot-menu tier options.
   function starIcon(size) {
     return '<svg class="tiericon gudicon" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="' + STAR_PATH + '"/></svg>';
   }
   function slimeIcon(size) {
-    return '<svg class="tiericon slopicon" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2.7C9.8 7 4.4 11 4.4 15.2c0 4.2 3.4 7.1 7.6 7.1s7.6-2.9 7.6-7.1C19.6 11 14.2 7 12 2.7Z"/></svg>';
+    return '<svg class="tiericon slopicon" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="' + SLIME_PATH + '"/></svg>';
   }
-  function tierTag(tier) {
-    if (tier === "Unrated") return "";
-    // Gud is shown by the star-shaped status dot (see dotHtml), not
-    // a tag — a second star here would just duplicate the signal.
-    if (tier === "Gud") return "";
-    return '<span class="ttag slop" role="img" aria-label="Slop" title="Slop">' + slimeIcon(16) + "</span>";
-  }
+  // No tier tags: tier is encoded by the status marker's shape
+  // (dotHtml — star Gud / blob Slop / circle otherwise), so a
+  // second icon in the tags area would just duplicate the signal.
 
   function rowHtml(g) {
     var key = gameKey(g);
@@ -587,7 +599,7 @@
       // Notes are shown on the private build only (public snapshot strips them).
       (isSync() && g.notes ? '<p class="notes">' + escapeHtml(g.notes) + "</p>" : "") +
       "</div>" +
-      '<div class="rowtags">' + badge + tierTag(g.tier) +
+      '<div class="rowtags">' + badge +
       '<span class="ptag">' + escapeHtml(g.platform) + "</span>" +
       (g.dateAcquired ? '<span class="date">' + escapeHtml(g.dateAcquired) + "</span>" : "") +
       "</div></li>"

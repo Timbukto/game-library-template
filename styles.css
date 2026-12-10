@@ -388,18 +388,7 @@ h1 .handle { color: var(--accent-ink); }
   font-size: 11px;
   color: var(--dim);
 }
-.ttag {
-  display: inline-block;
-  white-space: nowrap;
-  border-radius: 6px;
-  padding: 2px 7px;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-.ttag.slop { background: none; color: var(--slop); padding: 1px; line-height: 0; }
-.gud-dot { vertical-align: middle; }
+.gud-dot, .slop-dot { vertical-align: middle; }
 .tiericon { display: block; flex: none; }
 .date {
   display: none;
