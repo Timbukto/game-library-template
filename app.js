@@ -564,6 +564,18 @@
   }
 
   function renderShelf() {
+    // Anchor compensation: the shelf sits above the controls panel,
+    // so it appearing/disappearing/resizing (view switch, platform
+    // or search filters) would shift the panel — where the user's
+    // focus and hands are — out from under them. Capture the panel's
+    // viewport position before, restore it after by scrolling the
+    // delta. Skipped at scrollY 0 (initial load keeps its natural
+    // top-of-page position).
+    var panel = document.querySelector(".controls");
+    var anchorTop =
+      panel && window.scrollY > 0 && typeof panel.getBoundingClientRect === "function"
+        ? panel.getBoundingClientRect().top
+        : null;
     var show = state.view === "all" && state.games.length > 0;
     // Shelf preview respects platform + search like the list below
     // it, so "See all" lands on the same queue the preview showed.
@@ -575,11 +587,15 @@
     });
     if (!show || q.length === 0) {
       els.shelfSection.hidden = true;
-      return;
+    } else {
+      els.shelfSection.hidden = false;
+      els.shelfSeeAll.textContent = "See all " + q.length;
+      els.shelfList.innerHTML = rowsHtml(q.slice(0, 8));
     }
-    els.shelfSection.hidden = false;
-    els.shelfSeeAll.textContent = "See all " + q.length;
-    els.shelfList.innerHTML = rowsHtml(q.slice(0, 8));
+    if (anchorTop !== null && panel && window.scrollBy) {
+      var delta = panel.getBoundingClientRect().top - anchorTop;
+      if (delta) window.scrollBy(0, delta);
+    }
   }
 
   function sortLabel() {
