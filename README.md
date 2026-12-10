@@ -9,7 +9,7 @@
 **What's in the kit:** the backend layout (Sheet tabs or the D1 schema), the site, the agent contract ([AGENT.md](./AGENT.md)), the tools, and the hosting guide. No coding required — the agent does the building, you do the deciding.
 
 > **Live public (read-only) demo:**
-> [game-library-4xt.pages.dev](https://game-library-4xt.pages.dev) — a real 1,016-game library across Steam, Epic, Xbox, Switch, PC DRM-Free, Wii U, Mobile, and 3DS, served from the sanitized public build (notes stripped; this deployment reads live from its D1 database).
+> [game-library-4xt.pages.dev](https://game-library-4xt.pages.dev) — a real 1,017-game library across Steam, Epic, Xbox, Switch, PC DRM-Free, Wii U, Mobile, and 3DS, served from the sanitized public build (notes stripped; this deployment reads live from its D1 database).
 
 Track what you own with your own vocabulary — tiers (**Gud / Slop / Unrated**) and play-status dots (**Up next / Playing / Played / Replay**) — instead of a platform's five-star scale. Platforms are just Sheet tabs (or just values in a column): add one, and the site picks it up with no code change.
 
