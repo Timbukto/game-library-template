@@ -387,7 +387,9 @@
       // Faint hollow ring everywhere (rows, legend, dot menu) — the
       // same quiet "no status" marker in each context, never an
       // invisible empty span that reads as a missing/broken row.
-      var s = Math.max(6, size - 3);
+      // Same outer diameter as the filled circle (no shrink), so
+      // hollow vs filled reads as fill difference, not size change.
+      var s = size;
       return '<span class="dot hollow" aria-hidden="true" style="width:' + s + 'px;height:' + s + 'px"></span>';
     }
     if (gud) {
@@ -784,20 +786,20 @@
       var current = game.status === "None";
       parts.push(menuButton(
         'data-pick-status="None" aria-checked="' + current + '" role="menuitemradio"' + (current ? ' class="current"' : ""),
-        dotHtml("None", 13, true, game.tier) + '<span class="grow">No status</span>' + (current ? '<span aria-hidden="true">✓</span>' : "")
+        dotHtml("None", 10, true, game.tier) + '<span class="grow">No status</span>' + (current ? '<span aria-hidden="true">✓</span>' : "")
       ));
     })();
     parts.push('<div class="divider" aria-hidden="true"></div>');
     if (game.tier !== "Gud") {
       parts.push(menuButton(
         'data-pick-tier="Gud" role="menuitem" aria-label="Mark ' + escapeHtml(game.title) + ' as Gud"',
-        starIcon(13) + '<span class="grow">Mark as Gud</span>'
+        starIcon(15) + '<span class="grow">Mark as Gud</span>'
       ));
     }
     if (game.tier !== "Slop") {
       parts.push(menuButton(
         'data-pick-tier="Slop" role="menuitem" aria-label="Mark ' + escapeHtml(game.title) + ' as Slop"',
-        slimeIcon(13) + '<span class="grow">Mark as Slop</span>'
+        slimeIcon(15) + '<span class="grow">Mark as Slop</span>'
       ));
     }
     if (game.tier === "Gud") {
