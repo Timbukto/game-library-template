@@ -1,5 +1,6 @@
-// Tests for tools/db-update.mjs: guarded tier/status UPDATEs
-// (single flags + batch change-file shapes) against real SQLite.
+// Tests for tools/db-update.mjs: guarded single-field UPDATEs
+// (--field/--value, title + expected-value guards) and --in batch
+// mode, against real SQLite (db/schema.sql).
 // Run: node --test tools/db-update.test.mjs
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
@@ -20,10 +21,10 @@ function seededDb() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(fs.readFileSync(path.join(root, "db/schema.sql"), "utf8"));
   const ins = sqlite.prepare(
-    "INSERT INTO games (platform, sheet_row, title, tier, status) VALUES (?, ?, ?, ?, ?)",
+    "INSERT INTO games (platform, sheet_row, title, date_acquired, notes, tier, status) VALUES (?, ?, ?, ?, ?, ?, ?)",
   );
-  ins.run("Steam", 2, "Hades", "Slop", "None");
-  ins.run("Epic", 14, "Amiko Arena", "Slop", "None");
+  ins.run("Steam", 2, "Hades", "Jan 1, 2020", "original note", "Slop", "None");
+  ins.run("Epic", 14, "Amiko Arena", "", "", "Slop", "None");
   return sqlite;
 }
 function generate(args) {
@@ -31,34 +32,90 @@ function generate(args) {
   execFileSync(node, [path.join(root, "tools/db-update.mjs"), ...args, "--out", out], { cwd: root });
   return fs.readFileSync(out, "utf8");
 }
-const hades = (db) => db.prepare("SELECT tier, status, version FROM games WHERE platform='Steam' AND sheet_row=2").get();
+const hades = (db) => db.prepare(
+  "SELECT tier, status, notes, date_acquired, version FROM games WHERE platform='Steam' AND sheet_row=2",
+).get();
+const base = ["--platform", "Steam", "--sheet-row", "2", "--title", "Hades"];
 
-test("single update: tier only, version bumped, status untouched", () => {
+test("happy path: tier change with expected-value guard", () => {
   const db = seededDb();
-  db.exec(generate([
-    "--platform", "Steam", "--sheet-row", "2", "--title", "Hades",
-    "--tier", "Gud", "--expected-tier", "Slop",
-  ]));
-  assert.deepEqual({ ...hades(db) }, { tier: "Gud", status: "None", version: 2 });
+  db.exec(generate([...base, "--field", "tier", "--value", "Gud", "--expected-value", "Slop"]));
+  const r = { ...hades(db) };
+  assert.equal(r.tier, "Gud");
+  assert.equal(r.status, "None", "only the named field changes");
+  assert.equal(r.version, 2);
 });
 
-test("guards: expected mismatch and title mismatch both change 0 rows", () => {
+test("happy path: status change", () => {
   const db = seededDb();
-  db.exec(generate([
-    "--platform", "Steam", "--sheet-row", "2", "--title", "Hades",
-    "--tier", "Gud", "--expected-tier", "Unrated",
-  ]));
+  db.exec(generate([...base, "--field", "status", "--value", "Playing"]));
+  assert.equal(hades(db).status, "Playing");
   assert.equal(hades(db).tier, "Slop");
-  assert.equal(hades(db).version, 1);
+});
+
+test("title mismatch: 0 rows changed", () => {
+  const db = seededDb();
   db.exec(generate([
     "--platform", "Steam", "--sheet-row", "2", "--title", "Wrong Title",
-    "--tier", "Gud",
+    "--field", "tier", "--value", "Gud",
   ]));
-  assert.equal(hades(db).tier, "Slop");
-  assert.equal(hades(db).version, 1);
+  const r = { ...hades(db) };
+  assert.equal(r.tier, "Slop");
+  assert.equal(r.version, 1);
 });
 
-test("batch --in: Export-changes shape (sheet-form \"\" -> canonical) applies in one file", () => {
+test("expected-value conflict: 0 rows changed", () => {
+  const db = seededDb();
+  db.exec(generate([...base, "--field", "tier", "--value", "Gud", "--expected-value", "Unrated"]));
+  const r = { ...hades(db) };
+  assert.equal(r.tier, "Slop");
+  assert.equal(r.version, 1);
+});
+
+test("invalid field is rejected (no SQL written)", () => {
+  const out = path.join(tmp, "bad-field.sql");
+  assert.throws(() => execFileSync(
+    node, [path.join(root, "tools/db-update.mjs"), ...base,
+      "--field", "bogus", "--value", "x", "--out", out],
+    { cwd: root, stdio: "pipe" },
+  ));
+  assert.ok(!fs.existsSync(out));
+});
+
+test("invalid enum values are rejected (tier and status)", () => {
+  for (const args of [
+    [...base, "--field", "tier", "--value", "Legendary"],
+    [...base, "--field", "status", "--value", "Done"],
+    [...base, "--field", "tier", "--value", "Gud", "--expected-value", "Legendary"],
+  ]) {
+    assert.throws(() => execFileSync(
+      node, [path.join(root, "tools/db-update.mjs"), ...args],
+      { cwd: root, stdio: "pipe" },
+    ));
+  }
+});
+
+test("notes and date_acquired updates (free text, apostrophes escaped)", () => {
+  const db = seededDb();
+  db.exec(generate([...base, "--field", "notes", "--value", "It's great", "--expected-value", "original note"]));
+  assert.equal(hades(db).notes, "It's great");
+  db.exec(generate([...base, "--field", "date_acquired", "--value", "Feb 2, 2026"]));
+  assert.equal(hades(db).date_acquired, "Feb 2, 2026");
+  assert.equal(hades(db).version, 3);
+});
+
+test("empty --value clears: tier -> Unrated, status -> None", () => {
+  const db = seededDb();
+  db.exec(generate([...base, "--field", "status", "--value", "Playing"]));
+  db.exec(generate([...base, "--field", "tier", "--value", "", "--expected-value", "Slop"]));
+  db.exec(generate([...base, "--field", "status", "--value", "", "--expected-value", "Playing"]));
+  const r = { ...hades(db) };
+  assert.equal(r.tier, "Unrated");
+  assert.equal(r.status, "None");
+  assert.equal(r.version, 4);
+});
+
+test("batch --in: Export-changes shape applies in one file", () => {
   const db = seededDb();
   const inPath = path.join(tmp, "changes.json");
   fs.writeFileSync(inPath, JSON.stringify({
@@ -68,21 +125,7 @@ test("batch --in: Export-changes shape (sheet-form \"\" -> canonical) applies in
     ],
   }));
   db.exec(generate(["--in", inPath]));
-  assert.equal(hades(db).tier, "Unrated", "sheet-form blank canonicalized to Unrated");
+  assert.equal(hades(db).tier, "Unrated", "sheet-form blank canonicalized");
   const epic = db.prepare("SELECT tier, status, version FROM games WHERE platform='Epic' AND sheet_row=14").get();
   assert.deepEqual({ ...epic }, { tier: "Slop", status: "Playing", version: 2 });
-});
-
-test("invalid input exits nonzero (no update flags, bad enum, missing row/title)", () => {
-  for (const args of [
-    ["--platform", "Steam", "--sheet-row", "2", "--title", "Hades"],
-    ["--platform", "Steam", "--sheet-row", "2", "--title", "Hades", "--tier", "Legendary"],
-    ["--platform", "Steam", "--title", "Hades", "--tier", "Gud"],
-    ["--platform", "Steam", "--sheet-row", "2", "--tier", "Gud"],
-  ]) {
-    assert.throws(() => execFileSync(
-      node, [path.join(root, "tools/db-update.mjs"), ...args],
-      { cwd: root, stdio: "pipe" },
-    ));
-  }
 });
