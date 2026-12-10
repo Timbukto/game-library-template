@@ -96,6 +96,12 @@ test("private build --backend d1: generated config names d1 and blanks Sheet fie
   assert.match(cfg, /"editMode": "sync"/);
   assert.match(cfg, /"spreadsheetId": ""/);
   assert.match(cfg, /"sheetUrl": ""/);
+  // Snapshot: Sheet identity stripped from meta (no live Sheet, no
+  // "Open the Sheet" link), but notes retained for the private build.
+  const d1Doc = JSON.parse(fs.readFileSync(path.join(d1Dir, "data/games.json"), "utf8"));
+  assert.ok(!("spreadsheetId" in d1Doc.meta) && !("sheetUrl" in d1Doc.meta));
+  assert.match(d1Doc.meta.source, /-d1$/);
+  assert.ok(d1Doc.games.every((g) => "notes" in g), "private d1 snapshot keeps notes");
   // The shipped Function is the dual-backend dispatcher (runtime
   // BACKEND env selects) — both implementations live in one file.
   const fnText = fs.readFileSync(path.join(d1Dir, "functions/api/changes.js"), "utf8");
