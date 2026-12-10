@@ -549,6 +549,9 @@ footer {
 }
 footer p { margin: 0; line-height: 1.55; }
 footer .legend { margin-top: 0; box-shadow: none; }
+#repoCredit { font-size: 11px; margin-top: -6px; }
+#repoCredit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+#repoCredit a:hover { opacity: 0.8; }
 .sr-only {
   position: absolute;
   width: 1px; height: 1px;

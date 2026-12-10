@@ -111,6 +111,8 @@ async function sourceConfig() {
     libraryHandle: str("libraryHandle"),
     liveTabs,
     backend: backendArg || str("backend") || "sheets",
+    repoUrl: str("repoUrl"),
+    templateRepoUrl: str("templateRepoUrl"),
   };
 }
 
@@ -128,6 +130,8 @@ function generatedConfig(src, isPrivate) {
     preferLiveSheet: false,
     liveTabs: sheetLive ? src.liveTabs : [],
     backend,
+    repoUrl: src.repoUrl || "",
+    templateRepoUrl: src.templateRepoUrl || "",
     editMode: isPrivate ? "sync" : "public",
   };
   return (

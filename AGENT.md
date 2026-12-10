@@ -398,8 +398,8 @@ unless invoked. API keys come from env vars only (`SGDB_API_KEY`,
   small cover or a blank placeholder; `tools/build-variant.mjs` copies
   the file into both variants **when present** and ignores it when
   absent. An absent file is not an error: the site logs one console
-  warning naming the HTTP status and the remedy — do not treat that
-  warning alone as a site failure. First search match wins, so
+  info line for the expected 404 (a warning only for unexpected load
+  errors) naming the remedy — do not treat that alone as a site failure. First search match wins, so
   spot-check obscure titles and fix wrong entries in `covers.json`
   by hand.
 - **Insert/delete/rename vs `covers.json`:** entries are keyed by

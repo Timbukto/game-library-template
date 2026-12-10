@@ -198,8 +198,9 @@
 
   // Cover thumbnails from data/covers.json (tools/fetch-covers.mjs), keyed
   // by normalized title. Optional: a missing file just means no covers —
-  // warned once in the console (site log) so absent covers are visible
-  // instead of failing silently.
+  // logged once at info level for the expected-absence case (404) so it
+  // stays visible in the site log without crying wolf; unexpected load
+  // errors still warn.
   var covers = {};
   function coverKey(title) {
     return String(title || "").replace(/[™®©]/g, "").trim().replace(/\s+/g, " ").toLowerCase();
@@ -212,9 +213,8 @@
     try {
       var resp = await fetch("./data/covers.json", { cache: "no-store" });
       if (!resp.ok) {
-        console.warn(
-          "data/covers.json not found (HTTP " + resp.status + "); cover thumbnails disabled — run `npm run covers` to fetch them",
-        );
+        var msg = "data/covers.json not found (HTTP " + resp.status + "); cover thumbnails disabled — run `npm run covers` to fetch them";
+        if (resp.status === 404) console.info(msg); else console.warn(msg);
         return;
       }
       var doc = await resp.json();
@@ -1475,6 +1475,31 @@
         "Tap a game\u2019s dot to open its menu: pick a status — or No status to clear it — or mark it Gud to keep it, or Slop to file it as Slop. " +
         "Edits save straight to " + STORE_THE + " (each row shows saving / saved / not saved). If saving fails, the edit stays pending in this browser and retries automatically on reload or reconnect — or use Retry pending, Discard pending, or Export changes above. " +
         "A long title stays on one line — tap it to scroll and read the full name.";
+    }
+    if (isPublic()) {
+      // Optional footer credit to the GitHub repos (config.js
+      // repoUrl/templateRepoUrl; blank or non-GitHub values hide it,
+      // so forks are never forced to link upstream).
+      var credit = document.getElementById("repoCredit");
+      var links = [
+        [CONFIG.repoUrl, "deployment repo"],
+        [CONFIG.templateRepoUrl, "template repo"],
+      ].filter(function (pair) {
+        return /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(pair[0] || "");
+      });
+      if (credit && links.length) {
+        credit.appendChild(document.createTextNode("Code: "));
+        links.forEach(function (pair, i) {
+          if (i) credit.appendChild(document.createTextNode(" · "));
+          var a = document.createElement("a");
+          a.href = pair[0];
+          a.target = "_blank";
+          a.rel = "noreferrer";
+          a.textContent = pair[1];
+          credit.appendChild(a);
+        });
+        credit.hidden = false;
+      }
     }
   })();
   renderAll();
