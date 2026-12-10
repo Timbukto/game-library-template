@@ -350,7 +350,7 @@
   var els = {};
   ["subline", "syncLabel", "refreshBtn", "exportBtn", "exportCount", "importBtn", "importFile",
    "retryPendingBtn", "discardPendingBtn",
-   "sheetLink", "notice", "legendTop", "viewTabs", "shelfSection", "shelfList", "shelfSeeAll",
+   "sheetLink", "notice", "legendTop", "viewTabs",
    "searchInput", "searchClear", "sortSelect", "platformChips", "countLeft", "countRight", "listContainer",
   ].forEach(function (id) { els[id] = $(id); });
 
@@ -562,41 +562,6 @@
     return list.map(rowHtml).join("");
   }
 
-  function renderShelf() {
-    // Anchor compensation: the shelf sits above the controls panel,
-    // so it appearing/disappearing/resizing (view switch, platform
-    // or search filters) would shift the panel — where the user's
-    // focus and hands are — out from under them. Capture the panel's
-    // viewport position before, restore it after by scrolling the
-    // delta. Skipped at scrollY 0 (initial load keeps its natural
-    // top-of-page position).
-    var panel = document.querySelector(".controls");
-    var anchorTop =
-      panel && window.scrollY > 0 && typeof panel.getBoundingClientRect === "function"
-        ? panel.getBoundingClientRect().top
-        : null;
-    var show = state.view === "all" && state.games.length > 0;
-    // Shelf preview respects platform + search like the list below
-    // it, so "See all" lands on the same queue the preview showed.
-    var shelfQuery = state.query.trim().toLowerCase();
-    var q = queueGames().filter(function (g) {
-      if (state.platform !== "All" && g.platform !== state.platform) return false;
-      if (shelfQuery && g.title.toLowerCase().indexOf(shelfQuery) === -1) return false;
-      return true;
-    });
-    if (!show || q.length === 0) {
-      els.shelfSection.hidden = true;
-    } else {
-      els.shelfSection.hidden = false;
-      els.shelfSeeAll.textContent = "See all " + q.length;
-      els.shelfList.innerHTML = rowsHtml(q.slice(0, 8));
-    }
-    if (anchorTop !== null && panel && window.scrollBy) {
-      var delta = panel.getBoundingClientRect().top - anchorTop;
-      if (delta) window.scrollBy(0, delta);
-    }
-  }
-
   function sortLabel() {
     if (state.view === "queue") return "Playing first, then Up next";
     if (state.sort === "az") return "Title A–Z";
@@ -696,7 +661,6 @@
     renderHeader();
     renderViewTabs();
     renderPlatformChips();
-    renderShelf();
     renderList();
     observeMarquees();
   }
@@ -1209,7 +1173,6 @@
     state.view = view;
     state.renderLimit = PAGE_SIZE;
     renderViewTabs();
-    renderShelf();
     renderList();
     observeMarquees();
   }
@@ -1217,8 +1180,6 @@
     var btn = e.target.closest ? e.target.closest("[data-view]") : null;
     if (btn) setView(btn.getAttribute("data-view"));
   });
-  els.shelfSeeAll.addEventListener("click", function () { setView("queue"); });
-
   els.platformChips.addEventListener("click", function (e) {
     var btn = e.target.closest ? e.target.closest("[data-platform]") : null;
     if (!btn) return;
@@ -1226,7 +1187,6 @@
     state.renderLimit = PAGE_SIZE;
     renderPlatformChips();
     renderList();
-    renderShelf();
     observeMarquees();
   });
 
@@ -1235,7 +1195,6 @@
     state.renderLimit = PAGE_SIZE;
     els.searchClear.hidden = state.query === "";
     renderList();
-    renderShelf();
     observeMarquees();
   });
   els.searchClear.addEventListener("click", function () {
@@ -1244,7 +1203,6 @@
     state.renderLimit = PAGE_SIZE;
     els.searchClear.hidden = true;
     renderList();
-    renderShelf();
     observeMarquees();
     els.searchInput.focus();
   });
