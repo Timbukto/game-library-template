@@ -27,14 +27,29 @@ sign-ups so the sessions don't get mixed up).
 1. Create (or sign in to) your personal GitHub account at
    https://github.com/signup. Verify your email and turn on
    two-factor authentication (Settings → Password and security).
-2. **+** (top-right) → **New repository**:
+2. **Easiest: create your copy from this template repo.** On the
+   template repo page, click **Use this template** → **Create a new
+   repository**. Owner: your account; Name: `game-library` (or your
+   choice); Visibility: **Private** (recommended — the snapshot will
+   contain your library data; you can flip it later); leave
+   **Include all branches unchecked** (default branch only). This
+   copies the exact files/structure as a fresh single commit — no
+   history to carry over. Then clone your new repo locally
+   (`git clone <your-repo-url>`) before any agent work. **Do not use
+   Fork instead:** a fork inherits the template's history and the
+   public visibility of its public parent, and a fork's visibility
+   can't be changed to private. If you already have this folder
+   locally (downloaded/zip), the **Use this template** button may be
+   unavailable — use the alternative in step 3.
+3. **Alternative: empty repo + this folder.** **+** (top-right) →
+   **New repository**:
    - Name: `game-library` (or your choice)
    - Visibility: **Private** recommended (the snapshot contains your
      library data; you can flip later)
    - Do NOT check "Add a README", "Add .gitignore", or license —
      this folder already has its own files and an empty repo uploads
      cleanly.
-3. **Create repository.** Get this folder's contents into it, either:
+4. **Create repository.** Get this folder's contents into it, either:
    - **Web upload:** on the empty repo page, click "uploading an
      existing file" and drag in everything *inside* this folder
      (preserving subfolders like `data/` and `tools/`), or

@@ -46,7 +46,7 @@ The token-light rules and the full contract live in AGENT.md.
 
 ## Get started
 
-**→ [Walkthrough: build your own](docs/walkthrough.md)** — the full guide, written for a person and an agent: your backend, your first snapshot, hosting the public and private builds, cover art, and day-to-day upkeep. About an hour for the basic public build (2–3 if you're new to this kind of setup); a few hours more for the private build with covers.
+**→ [Walkthrough: build your own](docs/walkthrough.md)** — the full guide, written for a person and an agent: your backend, your first snapshot, hosting the public and private builds, cover art, and day-to-day upkeep. About an hour for the basic public build (2–3 if you're new to this kind of setup); a few hours more for the private build with covers. Starting on GitHub? **Use this template → Create a new repository** (visibility **Private** recommended), then clone your copy — see SETUP.md Part 1.
 
 **Sheet or SQL?** The default backend is the Sheet above — familiar, clickable, and all the manual paths work. If you'd rather own a real database, set `backend: "d1"`: private taps become single atomic SQL updates, the public site reads live from D1 through a read-only endpoint (notes stripped server-side; static snapshot as fallback), and an optional one-way D1 → Sheet mirror can keep a spreadsheet copy for spreadsheet-minded humans. Sheets folks keep the default either way — see SETUP.md Step G.
 
