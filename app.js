@@ -421,7 +421,7 @@
       '<div class="legend" role="note" aria-label="Status and tier legend"><span class="label">Status &amp; tier:</span>' +
       items +
       '<span class="legend-item">' + dotHtml("None", 11, true) + "No status</span>" +
-      '<span class="legend-item"><span style="color:var(--dot-played)">' + starIcon(16) + "</span>Gud — star in your status color</span>" +
+      '<span class="legend-item"><span style="color:var(--dot-played)">' + starIcon(16) + "</span>Gud</span>" +
       '<span class="legend-item"><span style="color:var(--text)">' + slimeIcon(16) + "</span>Slop</span>" +
       '<span class="hint">' + (isPublic() ? "the dot shows each game\u2019s status" : "tap a dot to pick a status") + "</span></div>";
     els.legendTop.innerHTML = html;
