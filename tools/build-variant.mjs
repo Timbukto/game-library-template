@@ -132,6 +132,17 @@ function generatedConfig(src, isPrivate) {
   );
 }
 
+// Private D1 builds: same snapshot as sheets private (notes kept), but
+// Sheet identity stripped from meta — there is no live Sheet, and
+// app.js shows the "Open the Sheet" link from meta.sheetUrl when set.
+function d1Snapshot(doc) {
+  const meta = { ...doc.meta };
+  delete meta.spreadsheetId;
+  delete meta.sheetUrl;
+  meta.source = String(doc.meta?.source || "google-sheet-csv") + "-d1";
+  return { meta, games: doc.games };
+}
+
 function publicSnapshot(doc) {
   const meta = { ...doc.meta };
   delete meta.spreadsheetId;
@@ -278,7 +289,9 @@ async function main() {
   for (const name of ["games.json", "games.example.json"]) {
     const doc = JSON.parse(await readFile(join(root, "data", name), "utf8"));
     for (const g of doc.games || []) if (g.notes) sourceNotes.push(g.notes);
-    const finalDoc = isPrivate ? doc : publicSnapshot(doc);
+    const finalDoc = isPrivate
+      ? (src.backend === "d1" ? d1Snapshot(doc) : doc)
+      : publicSnapshot(doc);
     await writeFile(
       join(out, "data", name),
       JSON.stringify(finalDoc, null, 2) + "\n",
