@@ -6,7 +6,7 @@ What you end up with: your game collection in a Google Sheet, a snapshot of it i
 
 ## How long does it take?
 
-Most people finish in an afternoon — and very little of that is your time. The agent does the building; you create the accounts, paste a key or two, and answer its questions while it works. The author built the original 1,016-game library this way without hitting token limits. It's also a great first agentic development project: you learn to describe what you want, check the agent's work, and ship something real.
+Most people finish in an afternoon — and very little of that is your time. The agent does the building; you create the accounts, paste a key or two, and answer its questions while it works. The author built the original 1,017-game library this way without hitting token limits. It's also a great first agentic development project: you learn to describe what you want, check the agent's work, and ship something real.
 
 The one fiddly part is the Google service-account step for the private build (Step 5A). Everything else is clicks and one command.
 
