@@ -30,7 +30,10 @@
 //
 // private (editable, behind Cloudflare Access — spec §2/§4):
 //   - generated config.js: editMode "sync", Sheet id/url kept (the Sheet
-//     is editor-shared only with the service account + Tim).
+//     is editor-shared only with the service account + Tim). With
+//     --backend d1 (or config.js backend:"d1"): backend "d1" and the
+//     Sheet id/url/tabs blanked — the Worker writes to Cloudflare D1
+//     instead (its own BACKEND env var must also be "d1"; see SETUP.md).
 //   - data/games.json copied verbatim (notes retained + shown in UI).
 //   - sync-client.js shipped and loaded before app.js.
 //   - private/functions/ copied to functions/ in the output (Pages
@@ -51,8 +54,18 @@ function arg(flag) {
 }
 const variant = arg("--variant");
 const out = arg("--out");
+// Backend selection for the generated client config: --backend flag wins,
+// then config.js `backend`, then the historical default "sheets". This
+// only drives generated config.js (UI wording, Sheet link/ID blanking);
+// the Worker itself picks its backend from its BACKEND env var at
+// runtime (see private/functions/api/changes.js) — set both to match.
+const backendArg = arg("--backend");
+if (backendArg && !["sheets", "d1"].includes(backendArg)) {
+  console.error("Usage: --backend must be \"sheets\" (default) or \"d1\"");
+  process.exit(2);
+}
 if (!["public", "private"].includes(variant) || !out) {
-  console.error("Usage: node tools/build-variant.mjs --variant public|private --out <dir>");
+  console.error("Usage: node tools/build-variant.mjs --variant public|private [--backend sheets|d1] --out <dir>");
   process.exit(2);
 }
 const root = process.cwd();
@@ -91,17 +104,24 @@ async function sourceConfig() {
     libraryTitle: str("libraryTitle") || "Game Library",
     libraryHandle: str("libraryHandle"),
     liveTabs,
+    backend: backendArg || str("backend") || "sheets",
   };
 }
 
 function generatedConfig(src, isPrivate) {
+  const backend = src.backend === "d1" ? "d1" : "sheets";
+  // D1 deployments have no live Sheet: blank its ID/URL/tabs in the
+  // private build too (no "Open the Sheet" link, no gviz live read),
+  // exactly as the public build always does.
+  const sheetLive = isPrivate && backend === "sheets";
   const cfg = {
-    spreadsheetId: isPrivate ? src.spreadsheetId : "",
-    sheetUrl: isPrivate ? src.sheetUrl : "",
+    spreadsheetId: sheetLive ? src.spreadsheetId : "",
+    sheetUrl: sheetLive ? src.sheetUrl : "",
     libraryTitle: src.libraryTitle,
     libraryHandle: src.libraryHandle,
     preferLiveSheet: false,
-    liveTabs: isPrivate ? src.liveTabs : [],
+    liveTabs: sheetLive ? src.liveTabs : [],
+    backend: isPrivate ? backend : "sheets",
     editMode: isPrivate ? "sync" : "public",
   };
   return (
@@ -280,7 +300,7 @@ async function main() {
   const withNotes = pub.games.filter((g) => g.notes).length;
   console.log(
     `Built ${variant} variant -> ${out}: ${pub.games.length} games, ` +
-    `${withNotes} with notes, editMode=${isPrivate ? "sync" : "public"}` +
+    `${withNotes} with notes, editMode=${isPrivate ? "sync" : "public"}, backend=${isPrivate ? (src.backend === "d1" ? "d1" : "sheets") : "sheets"}` +
     (isPrivate ? ", functions/ + sync-client.js included" : ", no functions/, no sync client"),
   );
 }

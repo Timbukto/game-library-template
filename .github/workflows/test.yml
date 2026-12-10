@@ -20,8 +20,10 @@ jobs:
           node --check tools/build-variant.mjs
           node --check tools/games-cli.mjs
           node --check tools/csv-to-json.mjs
+          node --check tools/json-to-sql.mjs
+          node --check tools/sql-to-json.mjs
       - name: Unit tests
-        run: node --test tools/worker.test.mjs tools/app-pending.test.mjs tools/build-variant.test.mjs tools/fetch-covers.test.mjs tools/import-steam.test.mjs
+        run: node --test tools/worker.test.mjs tools/worker-d1.test.mjs tools/db-tools.test.mjs tools/app-pending.test.mjs tools/build-variant.test.mjs tools/fetch-covers.test.mjs tools/import-steam.test.mjs
       - name: Validate snapshots
         run: |
           node tools/games-cli.mjs validate

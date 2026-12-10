@@ -13,6 +13,11 @@ dist-private/
 # committed source is private/functions/). Never commit this.
 /functions/
 
+# Generated D1 seed/export scratch (regenerate with
+# tools/json-to-sql.mjs / tools/sql-to-json.mjs; never committed)
+db/seed.sql
+db/export.json
+
 # Wrangler local state
 .wrangler/
 

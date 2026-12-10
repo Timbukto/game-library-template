@@ -27,6 +27,17 @@
 // Sheet edit. Platform tabs are discovered from spreadsheet metadata
 // unless ALLOWED_PLATFORMS is set explicitly (the "Cover" tab is ignored).
 //
+// Backend selection (env BACKEND): "sheets" (default, the Google Sheet
+// write path above) or "d1" (Cloudflare D1 SQLite, binding env.DB). Both
+// backends share this file's auth + validation and the same request/
+// response contract, so app.js/sync-client.js are backend-agnostic. The
+// D1 path replaces the read-title -> read-value -> write -> read-back
+// sequence (four Sheets API calls with a race window between the checks
+// and the write) with ONE conditional UPDATE whose WHERE clause carries
+// platform + sheetRow + expectedTitle (+ expectedValue when present):
+// SQLite executes it atomically, so a concurrent edit can no longer slip
+// between the check and the write. See db/schema.sql + SETUP.md Step G.
+//
 // Auth: the private Pages project sits behind Cloudflare Zero Trust Access
 // allowing editor@example.com only (see SETUP.md). This function still checks
 // the Access identity itself and FAILS CLOSED: CF_ACCESS_AUD +
@@ -39,8 +50,10 @@
 //
 // Secrets (Cloudflare Pages env vars / secrets on the PRIVATE project only —
 // never commit any of these to the repo):
-//   GOOGLE_SERVICE_ACCOUNT_JSON  secret: full service-account key JSON
-//   SPREADSHEET_ID               var: the Sheet to write (fallback below)
+//   BACKEND                      var: "sheets" (default) or "d1"
+//   DB                           binding: Cloudflare D1 database (d1 only)
+//   GOOGLE_SERVICE_ACCOUNT_JSON  secret: full service-account key JSON (sheets only)
+//   SPREADSHEET_ID               var: the Sheet to write (sheets only; fallback below)
 //   ALLOWED_EMAIL                var: default editor@example.com
 //   ALLOWED_PLATFORMS            var: comma-separated tab names
 //   CF_ACCESS_AUD                var: Zero Trust application audience tag
@@ -525,9 +538,152 @@ async function applyChange(env, token, change, fetchImpl, platforms) {
   return { ...base, status: "ok", message: "saved", readBack };
 }
 
+// ---------- Cloudflare D1 backend (BACKEND=d1, binding env.DB) ----------
+// Same contract as the Sheets path above. Storage values are the canonical
+// UI values (tier "Unrated", status "None" — see db/schema.sql CHECKs);
+// the wire format stays sheet-shaped ("" = cleared) so app.js,
+// sync-client.js, and the Export-changes fallback are unchanged. The
+// title/expected-value checks move INTO the UPDATE's WHERE clause, making
+// check+write atomic: no concurrent writer can slip between them, which
+// closes the Sheets path's TOCTOU window. `version` increments per write
+// for future optimistic-concurrency checks by id.
+export function backendName(env) {
+  const b = String((env && env.BACKEND) || "sheets").trim().toLowerCase();
+  return b || "sheets";
+}
+export function d1CanonicalValue(field, sheetValue) {
+  if (field === "tier") return sheetValue === "" ? "Unrated" : sheetValue;
+  if (field === "status") return sheetValue === "" ? "None" : sheetValue;
+  return sheetValue;
+}
+export function d1SheetValue(field, canonicalValue) {
+  if (field === "tier" && canonicalValue === "Unrated") return "";
+  if (field === "status" && canonicalValue === "None") return "";
+  return canonicalValue;
+}
+
+async function resolvePlatformsD1(env) {
+  const raw = String(env.ALLOWED_PLATFORMS || "").trim();
+  if (raw) return raw.split(",").map((s) => s.trim()).filter(Boolean);
+  try {
+    const out = await env.DB.prepare(
+      "SELECT DISTINCT platform FROM games ORDER BY platform ASC",
+    ).all();
+    const titles = (out.results || [])
+      .map((r) => String((r && r.platform) || "").trim())
+      .filter(Boolean);
+    if (titles.length) return titles;
+  } catch {
+    // Fall through to the built-in defaults below.
+  }
+  return DEFAULT_PLATFORMS.slice();
+}
+
+async function applyChangeD1(env, change, platforms) {
+  const base = {
+    platform: change.platform,
+    sheetRow: change.sheetRow,
+    field: change.field,
+    value: sheetValueFor(change),
+  };
+  const invalid = validateChange(change, env, platforms);
+  if (invalid) return { ...base, status: "invalid", message: invalid, readBack: null };
+
+  // `field` is validated to exactly "tier" | "status" above, so it is safe
+  // to interpolate as the column name (values always go through bind()).
+  const field = change.field;
+  const newValue = d1CanonicalValue(field, sheetValueFor(change));
+  const now = new Date().toISOString();
+  let sql;
+  let params;
+  if (change.expectedValue !== undefined) {
+    const expected = d1CanonicalValue(
+      field, sheetValueForField(field, change.expectedValue),
+    );
+    sql =
+      "UPDATE games SET " + field + " = ?, version = version + 1, updated_at = ?" +
+      " WHERE platform = ? AND sheet_row = ? AND title = ? AND " + field + " = ?";
+    params = [newValue, now, change.platform, change.sheetRow, change.expectedTitle, expected];
+  } else {
+    sql =
+      "UPDATE games SET " + field + " = ?, version = version + 1, updated_at = ?" +
+      " WHERE platform = ? AND sheet_row = ? AND title = ?";
+    params = [newValue, now, change.platform, change.sheetRow, change.expectedTitle];
+  }
+  const res = await env.DB.prepare(sql).bind(...params).run();
+  const changed = res && res.meta ? Number(res.meta.changes || 0) : 0;
+  if (!changed) {
+    // Nothing was written. One read to distinguish why, mirroring the
+    // Sheets path's refusal taxonomy (this read only happens on refusal).
+    const row = await env.DB.prepare(
+      "SELECT title, tier, status FROM games WHERE platform = ? AND sheet_row = ?",
+    ).bind(change.platform, change.sheetRow).first();
+    if (!row || String(row.title) !== change.expectedTitle) {
+      return {
+        ...base,
+        status: "title-mismatch",
+        message:
+          "database row " + change.sheetRow + " on " + change.platform + " now holds " +
+          JSON.stringify(row ? String(row.title) : null) + ", not " +
+          JSON.stringify(change.expectedTitle) +
+          " — nothing was written. Rows may have moved; reload before retrying.",
+        readBack: null,
+      };
+    }
+    const currentValue = d1SheetValue(field, String(row[field] ?? ""));
+    return {
+      ...base,
+      status: "conflict",
+      message:
+        change.platform + " row " + change.sheetRow + " (" + field + ") now holds " +
+        JSON.stringify(currentValue) +
+        " — nothing was written. The database was changed since this edit was made; reload the data and re-apply if still wanted.",
+      readBack: currentValue,
+    };
+  }
+  // The conditional UPDATE succeeded atomically, so the written value is
+  // confirmed by construction — no separate read-back round trip.
+  return { ...base, status: "ok", message: "saved", readBack: sheetValueFor(change) };
+}
+
+async function refreshSnapshotD1(env) {
+  const out = await env.DB.prepare(
+    "SELECT platform, sheet_row, title, date_acquired, notes, tier, status" +
+    " FROM games ORDER BY platform ASC, sheet_row ASC",
+  ).all();
+  const games = [];
+  const platforms = {};
+  for (const row of out.results || []) {
+    const game = {
+      platform: String(row.platform ?? "").trim(),
+      sheetRow: Number(row.sheet_row) || 0,
+      title: String(row.title ?? "").trim(),
+      dateAcquired: String(row.date_acquired ?? "").trim(),
+      notes: String(row.notes ?? "").trim(),
+      tier: normalizeTier(row.tier),
+      status: normalizeStatus(row.status),
+    };
+    if (!game.title) continue;
+    games.push(game);
+    platforms[game.platform] = (platforms[game.platform] || 0) + 1;
+  }
+  return {
+    meta: {
+      source: "cloudflare-d1-worker",
+      spreadsheetId: "",
+      sheetUrl: "",
+      generatedAt: new Date().toISOString(),
+      platforms,
+      total: games.length,
+    },
+    games,
+  };
+}
+
 /**
  * Core handler, exported for tests (inject a mock fetchImpl; env supplies
- * the secrets). Returns a Response.
+ * the secrets — plus env.DB, a D1 binding, when BACKEND=d1). Returns a
+ * Response.
  */
 export async function handleChanges(request, env, fetchImpl) {
   const doFetch = fetchImpl || fetch;
@@ -554,19 +710,38 @@ export async function handleChanges(request, env, fetchImpl) {
     return jsonResponse({ error: "too many changes in one batch (max " + MAX_CHANGES + ")" }, 400);
   }
 
-  let token;
-  try {
-    token = await getAccessToken(env || {}, doFetch);
-  } catch (err) {
-    return jsonResponse({ error: err.message }, 500);
+  const backend = backendName(env || {});
+  if (backend !== "sheets" && backend !== "d1") {
+    return jsonResponse(
+      { error: "unknown BACKEND " + JSON.stringify(backend) + " (expected \"sheets\" or \"d1\")" },
+      500,
+    );
   }
-
-  const platforms = await resolvePlatforms(env || {}, token, doFetch);
+  let token = null;
+  let platforms;
+  if (backend === "d1") {
+    if (!env || !env.DB || typeof env.DB.prepare !== "function") {
+      return jsonResponse(
+        { error: "BACKEND=d1 but no D1 binding (DB) is configured on this project — nothing was written" },
+        500,
+      );
+    }
+    platforms = await resolvePlatformsD1(env || {});
+  } else {
+    try {
+      token = await getAccessToken(env || {}, doFetch);
+    } catch (err) {
+      return jsonResponse({ error: err.message }, 500);
+    }
+    platforms = await resolvePlatforms(env || {}, token, doFetch);
+  }
 
   const results = [];
   for (const change of changes) {
     try {
-      const result = await applyChange(env || {}, token, change, doFetch, platforms);
+      const result = backend === "d1"
+        ? await applyChangeD1(env || {}, change, platforms)
+        : await applyChange(env || {}, token, change, doFetch, platforms);
       if (result.status !== "ok") {
         console.warn(
           "change refused",
@@ -596,7 +771,9 @@ export async function handleChanges(request, env, fetchImpl) {
   let snapshotError = null;
   if (anyOk) {
     try {
-      snapshot = await refreshSnapshot(env || {}, token, doFetch, platforms);
+      snapshot = backend === "d1"
+        ? await refreshSnapshotD1(env || {})
+        : await refreshSnapshot(env || {}, token, doFetch, platforms);
     } catch (err) {
       // Confirmed cell values are still returned per-change; flag that the
       // committed snapshot is stale-waiting even though we have no fresh
@@ -613,11 +790,12 @@ export async function handleChanges(request, env, fetchImpl) {
     snapshotError,
     // The committed data/games.json is refreshed by the agent (AGENT.md
     // snapshot flow), not by this function. The UI must say so plainly.
-    // True whenever anything was written to the Sheet, even if the fresh
+    // True whenever anything was written to the backend, even if the fresh
     // snapshot capture itself failed (see snapshotError).
     snapshotPendingRefresh: anyOk,
     generatedAt: new Date().toISOString(),
-    spreadsheetId: spreadsheetId(env || {}),
+    backend,
+    spreadsheetId: backend === "d1" ? "" : spreadsheetId(env || {}),
     editor: identity.email,
   });
 }
