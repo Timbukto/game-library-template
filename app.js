@@ -197,8 +197,7 @@
 
   // Cover thumbnails from data/covers.json (tools/fetch-covers.mjs), keyed
   // by normalized title. Optional: a missing file just means no covers —
-  // logged once at info level for the expected-absence case (404) so it
-  // stays visible in the site log without crying wolf; unexpected load
+  // fails quietly for the expected-absence case (404); unexpected load
   // errors still warn.
   var covers = {};
   function coverKey(title) {
@@ -212,8 +211,11 @@
     try {
       var resp = await fetch("./data/covers.json", { cache: "no-store" });
       if (!resp.ok) {
-        var msg = "data/covers.json not found (HTTP " + resp.status + "); cover thumbnails disabled — run `npm run covers` to fetch them";
-        if (resp.status === 404) console.info(msg); else console.warn(msg);
+        // Absent covers.json is expected (optional file) — fail
+        // quietly. Unexpected statuses still warn above the fold.
+        if (resp.status !== 404) {
+          console.warn("data/covers.json not found (HTTP " + resp.status + "); cover thumbnails disabled — run `npm run covers` to fetch them");
+        }
         return;
       }
       var doc = await resp.json();
