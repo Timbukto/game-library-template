@@ -295,11 +295,14 @@ don't insert/sort/delete mid-tab** unless the user explicitly asks:
 row numbers are write-back addresses, and moving rows invalidates
 pending browser-local changes (they're keyed by platform + row). If
 rows must move, refresh the snapshot afterwards and warn that pending
-exports from browsers should be regenerated. **D1:** `INSERT` with
-`sheet_row = (SELECT COALESCE(MAX(sheet_row), 1) + 1 FROM games WHERE
-platform = '<platform>')` and `updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`
-in the same statement — never reuse a row
-number, and never re-apply a full `db/seed.sql` to a non-empty
+exports from browsers should be regenerated. **D1:** generate the INSERT with `tools/db-insert.mjs` (it allocates
+`sheet_row = MAX(sheet_row)+1` for the platform DB-side at apply
+time and stamps `updated_at` — never hand-pick a row number, never
+reuse one), apply it (`wrangler d1 execute <db> --remote
+--file=db/add.sql`), then export-refresh the snapshot. The Sheet is
+NOT edited directly in d1 mode; mirror to it afterwards only via
+`POST /api/sync-sheet` if the user wants the spreadsheet copy
+current. Never re-apply a full `db/seed.sql` to a non-empty
 database (`INSERT OR REPLACE` would reset `version`/`id`); the seed
 tool is for initial population of an empty database only.
 
@@ -329,9 +332,10 @@ unless invoked. API keys come from env vars only (`SGDB_API_KEY`,
   snapshot per the procedure above before claiming the library is
   updated. Steam also lists playtest/test-server apps — delete
   unwanted rows in the Sheet, not by editing `games.json` alone.
-  **D1:** same import, but `INSERT` only the newly appended rows
-  (allocating `sheet_row` per the cataloging rule above) instead of
-  applying a full seed; then export/validate per the D1 refresh.
+  **D1:** same import, but generate one `tools/db-insert.mjs`
+  INSERT per newly appended row (allocating `sheet_row` per the
+  cataloging rule above) instead of applying a full seed or the
+  Sheet CSV; then export/validate per the D1 refresh.
 
 ## Adding a new platform
 
@@ -505,7 +509,7 @@ If this folder lives in a GitHub repo deployed by Cloudflare Pages
 - `notes` are stripped from the public build/snapshot, displayed on
   the private build only, and searchable by you via the CLI JSON.
 - Tests run locally (and in GitHub Actions, `.github/workflows/test.yml`):
-  `node --test tools/worker.test.mjs tools/worker-d1.test.mjs tools/db-tools.test.mjs tools/games-endpoint.test.mjs tools/sync-sheet.test.mjs tools/app-pending.test.mjs tools/build-variant.test.mjs tools/fetch-covers.test.mjs tools/import-steam.test.mjs`
+  `node --test tools/worker.test.mjs tools/worker-d1.test.mjs tools/db-tools.test.mjs tools/db-insert.test.mjs tools/games-endpoint.test.mjs tools/sync-sheet.test.mjs tools/app-pending.test.mjs tools/build-variant.test.mjs tools/fetch-covers.test.mjs tools/import-steam.test.mjs`
   (covers/import-steam cover their tools; worker-d1/db-tools/games-
   endpoint/sync-sheet run the D1 SQL against real SQLite and need
   Node 22+ for `node:sqlite`).
