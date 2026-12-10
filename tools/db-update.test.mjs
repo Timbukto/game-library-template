@@ -115,6 +115,57 @@ test("empty --value clears: tier -> Unrated, status -> None", () => {
   assert.equal(r.version, 4);
 });
 
+test("rename only: --new-title changes title, other fields preserved", () => {
+  const db = seededDb();
+  db.exec(generate([...base, "--new-title", "Hades DX"]));
+  const row = db.prepare("SELECT title, tier, status, version FROM games WHERE platform='Steam' AND sheet_row=2").get();
+  assert.deepEqual({ ...row }, { title: "Hades DX", tier: "Slop", status: "None", version: 2 });
+});
+
+test("rename + field update in one statement (old title is the guard)", () => {
+  const db = seededDb();
+  db.exec(generate([
+    ...base, "--new-title", "Hades DX",
+    "--field", "status", "--value", "Playing", "--expected-value", "None",
+  ]));
+  const row = db.prepare("SELECT title, status, version FROM games WHERE platform='Steam' AND sheet_row=2").get();
+  assert.deepEqual({ ...row }, { title: "Hades DX", status: "Playing", version: 2 });
+});
+
+test("rename with wrong old title: 0 rows changed", () => {
+  const db = seededDb();
+  db.exec(generate([
+    "--platform", "Steam", "--sheet-row", "2", "--title", "Wrong Title",
+    "--new-title", "Hades DX",
+  ]));
+  const row = db.prepare("SELECT title, version FROM games WHERE platform='Steam' AND sheet_row=2").get();
+  assert.deepEqual({ ...row }, { title: "Hades", version: 1 });
+});
+
+test("rename validation: same-as-old and empty new titles rejected", () => {
+  for (const args of [
+    [...base, "--new-title", "Hades"],
+    [...base, "--new-title", ""],
+    [...base, "--new-title", "   "],
+  ]) {
+    assert.throws(() => execFileSync(
+      node, [path.join(root, "tools/db-update.mjs"), ...args],
+      { cwd: root, stdio: "pipe" },
+    ));
+  }
+});
+
+test("batch --in: newTitle item renames and updates in one statement", () => {
+  const db = seededDb();
+  const inPath = path.join(tmp, "rename-batch.json");
+  fs.writeFileSync(inPath, JSON.stringify([
+    { platform: "Steam", sheetRow: 2, title: "Hades", field: "status", value: "Playing", expectedValue: "None", newTitle: "Hades Renamed" },
+  ]));
+  db.exec(generate(["--in", inPath]));
+  const row = db.prepare("SELECT title, status, version FROM games WHERE platform='Steam' AND sheet_row=2").get();
+  assert.deepEqual({ ...row }, { title: "Hades Renamed", status: "Playing", version: 2 });
+});
+
 test("batch --in: Export-changes shape applies in one file", () => {
   const db = seededDb();
   const inPath = path.join(tmp, "changes.json");
