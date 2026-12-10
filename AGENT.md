@@ -255,7 +255,11 @@ copy, never a second source of truth. It needs the optional
 `GOOGLE_SERVICE_ACCOUNT_JSON` + `SPREADSHEET_ID` env (unset → 500,
 everything else unaffected) and reports per-tab cellsChanged plus
 any Sheet rows beyond D1's max row left untouched. Mechanics and
-trigger snippet: SETUP.md Step G.
+trigger snippet: SETUP.md Step G. Phone-triggered GitHub Actions
+workflows (`d1-catalog`, `d1-export`) run the same INSERT/export
+steps with zero agent tokens and commit snapshot refreshes
+directly — treat those bot commits as ordinary refreshes
+(validate on request).
 
 **Fallback:** if the Worker is unreachable the private UI says so
 plainly and keeps the edit browser-local marked "not saved" (pending,
@@ -300,7 +304,8 @@ don't insert/sort/delete mid-tab** unless the user explicitly asks:
 row numbers are write-back addresses, and moving rows invalidates
 pending browser-local changes (they're keyed by platform + row). If
 rows must move, refresh the snapshot afterwards and warn that pending
-exports from browsers should be regenerated. **D1:** generate the INSERT with `tools/db-insert.mjs` (it allocates
+exports from browsers should be regenerated. **D1:** generate the INSERT with `tools/db-insert.mjs` (`--in` batch
+file for bundle purchases — one apply for many games; it allocates
 `sheet_row = MAX(sheet_row)+1` for the platform DB-side at apply
 time and stamps `updated_at` — never hand-pick a row number, never
 reuse one), apply it (`wrangler d1 execute <db> --remote
@@ -388,10 +393,17 @@ agent's context, not when systems talk to each other. Follow this:
   locally (canonical order: platforms alphabetical, games by
   platform then row) — never print or read the full snapshot into
   context. The connector/CSV procedure above remains the independent
-  audit path; run it periodically, not for every publish.
+  audit path; run it periodically, not for every publish. After an
+  export/refresh, report with `tools/snapshot-diff.mjs --old
+  <previous games.json> --new data/games.json` (counts + capped
+  per-game lines) instead of pasting a git diff — bulk changes
+  stay bounded however many rows moved.
 - **Shell output discipline:** `git diff --stat` and targeted diffs
   before full diffs; counts and grouped summaries over raw rows;
-  screenshots only when a visual check is the point.
+  screenshots only when a visual check is the point. Wrangler runs:
+  redirect output to a file (`> db/out.json 2>db/err.log`, `--json`
+  where supported) and print only parsed counts/meta with a small
+  `node -e` reader — never let banners/tables into context.
 - **Export-changes files are small — keep them that way.** Apply
   them per the write-back contract (already the fallback path), but
   don't turn a routine syncable edit into an export round-trip.
@@ -462,7 +474,7 @@ stale dedupe index risks a duplicate purchase. The export is
 machine-to-machine (report counts only, never dump rows into
 context), then grep the fresh snapshot. Grep/`games-cli search` the snapshot
 first (local, title lines only — never dump the library into
-context): exact title on the intended platform, then variants
+context; pass `--limit 25` on variant/fuzzy searches): exact title on the intended platform, then variants
 (punctuation/accents stripped, e.g. Pokémon→pokemon; edition words
 removed; distinctive-token/franchise search). Present three buckets
 with candidate platform/row/tier/status/date acquired: **already

@@ -304,6 +304,20 @@ remains one env var) until you delete it yourself.
     then export-refreshes the snapshot (`tools/sql-to-json.mjs`).
     Do not append to the Sheet by hand in d1 mode — it's downstream
     now; use step 9's mirror if you want it current.
+11. **From your phone (GitHub Actions, no agent):** two manual
+    workflows ship in `.github/workflows/` — **D1 Catalog (phone)**
+    (form: platform/title/date/notes/tier/status → INSERT → export
+    → commit) and **D1 Export Snapshot (phone)** (export → commit).
+    One-time setup in your GitHub repo: Settings → Secrets and
+    variables → Actions → add secret `CLOUDFLARE_API_TOKEN` (custom
+    token, Account → D1 → Edit, scoped to this account) and
+    variable `CLOUDFLARE_ACCOUNT_ID` (the account id in your
+    dashboard URL). Then Actions tab → pick the workflow → Run
+    workflow (branch `main`). Commits land directly on the branch
+    you run it from — you triggered it, that is the approval;
+    the workflow validates the snapshot before committing. The
+    agent does not need private-site login for any of this; its
+    laptop path is the same Wrangler credential (step 2).                    
 
 ## Optional later
 

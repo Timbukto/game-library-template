@@ -1,0 +1,58 @@
+name: D1 Export Snapshot (phone)
+
+# Phone-friendly snapshot refresh for the D1 backend: Actions tab ->
+# D1 Export Snapshot (phone) -> Run workflow. Exports D1 to
+# data/games.json, validates, and commits to the branch you ran it
+# from (choose main). Zero agent tokens. Requires repo secret
+# CLOUDFLARE_API_TOKEN (scoped D1 edit) and repo variable
+# CLOUDFLARE_ACCOUNT_ID — see SETUP.md Step G.11.
+
+on:
+  workflow_dispatch:
+    inputs:
+      database:
+        description: "D1 database name"
+        required: true
+        default: "game-library"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: d1-export
+  cancel-in-progress: false
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Cloudflare credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "Missing CLOUDFLARE_API_TOKEN secret or CLOUDFLARE_ACCOUNT_ID variable. See SETUP.md Step G.11."
+            exit 1
+          fi
+      - name: Export snapshot from D1
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          DATABASE: ${{ inputs.database }}
+        run: |
+          mkdir -p db
+          npx --yes wrangler@4 d1 execute "$DATABASE" --remote --json --command "SELECT platform, sheet_row, title, date_acquired, notes, tier, status FROM games ORDER BY platform ASC, sheet_row ASC" > db/export.json
+          node tools/sql-to-json.mjs --in db/export.json --out data/games.json
+          node tools/games-cli.mjs validate
+      - name: Commit snapshot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/games.json
+          git diff --cached --quiet || git commit -m "data: refresh snapshot from D1 (phone workflow)"
+          git push
