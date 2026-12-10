@@ -764,6 +764,13 @@
     return "<button type=\"button\" " + attrs + ">" + innerHtml + "</button>";
   }
 
+  // Fixed-width centered slot so circle/star/blob glyphs of different
+  // widths share one center line in the menu (a bare 10px circle
+  // otherwise sits visibly left of 15px stars/blobs).
+  function menuIcon(html) {
+    return '<span class="menuicon">' + html + "</span>";
+  }
+
   function openMenu(game, anchor) {
     if (isPublic()) return;
     var el = ensureMenuEl();
@@ -778,7 +785,7 @@
       parts.push(menuButton(
         'data-pick-status="' + escapeHtml(s) + '" aria-checked="' + current + '" role="menuitemradio"' +
           (current ? ' class="current"' : ""),
-        dotHtml(s, 10, false, game.tier) + '<span class="grow">' + escapeHtml(s) + "</span>" + (current ? '<span aria-hidden="true">✓</span>' : "")
+        menuIcon(dotHtml(s, 10, false, game.tier)) + '<span class="grow">' + escapeHtml(s) + "</span>" + (current ? '<span aria-hidden="true">✓</span>' : "")
       ));
     });
     parts.push('<div class="divider" aria-hidden="true"></div>');
@@ -786,32 +793,32 @@
       var current = game.status === "None";
       parts.push(menuButton(
         'data-pick-status="None" aria-checked="' + current + '" role="menuitemradio"' + (current ? ' class="current"' : ""),
-        dotHtml("None", 10, true, game.tier) + '<span class="grow">No status</span>' + (current ? '<span aria-hidden="true">✓</span>' : "")
+        menuIcon(dotHtml("None", 10, true, game.tier)) + '<span class="grow">No status</span>' + (current ? '<span aria-hidden="true">✓</span>' : "")
       ));
     })();
     parts.push('<div class="divider" aria-hidden="true"></div>');
     if (game.tier !== "Gud") {
       parts.push(menuButton(
         'data-pick-tier="Gud" role="menuitem" aria-label="Mark ' + escapeHtml(game.title) + ' as Gud"',
-        dotHtml(game.status, 10, false, "Gud") + '<span class="grow">Is Gud</span>'
+        menuIcon(dotHtml(game.status, 10, false, "Gud")) + '<span class="grow">Is Gud</span>'
       ));
     }
     if (game.tier !== "Slop") {
       parts.push(menuButton(
         'data-pick-tier="Slop" role="menuitem" aria-label="Mark ' + escapeHtml(game.title) + ' as Slop"',
-        dotHtml(game.status, 10, false, "Slop") + '<span class="grow">Is Slop</span>'
+        menuIcon(dotHtml(game.status, 10, false, "Slop")) + '<span class="grow">Is Slop</span>'
       ));
     }
     if (game.tier === "Gud") {
       parts.push(menuButton(
         'data-pick-tier="Unrated" role="menuitem" aria-label="Remove Gud from ' + escapeHtml(game.title) + '"',
-        dotHtml(game.status, 10, false, "Unrated") + '<span class="grow">Not Gud</span>'
+        menuIcon(dotHtml(game.status, 10, false, "Unrated")) + '<span class="grow">Not Gud</span>'
       ));
     }
     if (game.tier === "Slop") {
       parts.push(menuButton(
         'data-pick-tier="Unrated" role="menuitem" aria-label="Remove ' + escapeHtml(game.title) + ' from Slop"',
-        dotHtml(game.status, 10, false, "Unrated") + '<span class="grow">Not Slop</span>'
+        menuIcon(dotHtml(game.status, 10, false, "Unrated")) + '<span class="grow">Not Slop</span>'
       ));
     }
     el.innerHTML = parts.join("");
