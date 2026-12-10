@@ -293,6 +293,14 @@ remains one env var) until you delete it yourself.
    env the endpoint returns 500 and nothing else is affected.
    Switching back to sheets (step 7) makes this endpoint inert
    (409) — the Sheet is the source again by definition.
+10. **Adding new games (d1 mode):** the agent generates one INSERT
+    per game with `node tools/db-insert.mjs --platform <Platform>
+    --title "<Title>" [--date ".."] [--notes ".."] --out db/add.sql`
+    (row allocated as MAX+1 DB-side), applies it with
+    `wrangler d1 execute <database-name> --remote --file=db/add.sql`,
+    then export-refreshes the snapshot (`tools/sql-to-json.mjs`).
+    Do not append to the Sheet by hand in d1 mode — it's downstream
+    now; use step 9's mirror if you want it current.
 
 ## Optional later
 
