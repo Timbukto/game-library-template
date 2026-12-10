@@ -350,7 +350,7 @@
   var els = {};
   ["subline", "syncLabel", "refreshBtn", "exportBtn", "exportCount", "importBtn", "importFile",
    "retryPendingBtn", "discardPendingBtn",
-   "sheetLink", "notice", "legendTop", "legendFoot", "viewTabs", "shelfSection", "shelfList", "shelfSeeAll",
+   "sheetLink", "notice", "legendTop", "viewTabs", "shelfSection", "shelfList", "shelfSeeAll",
    "searchInput", "searchClear", "sortSelect", "platformChips", "countLeft", "countRight", "listContainer",
   ].forEach(function (id) { els[id] = $(id); });
 
@@ -387,7 +387,6 @@
       '<span class="legend-item">' + dotHtml("None", 11, true) + "No status</span>" +
       '<span class="hint">' + (isPublic() ? "the dot shows each game\u2019s status" : "tap a dot to pick a status") + "</span></div>";
     els.legendTop.innerHTML = html;
-    els.legendFoot.innerHTML = html;
   }
 
   function renderHeader() {
