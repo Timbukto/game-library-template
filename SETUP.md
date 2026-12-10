@@ -8,6 +8,16 @@ control for both (if you have a separate work account on either
 service, use a private/incognito browser window for the personal
 sign-ups so the sessions don't get mixed up).
 
+> **Optional preflight (2 minutes):** `node tools/setup-doctor.mjs`
+> checks local prerequisites (Node, required files, config values,
+> snapshot size, git/GitHub remote, wrangler/gh presence, `.env` key
+> names — values are never read) and prints the remaining manual
+> steps in order, tailored to your backend choice, with exact
+> commands and settings URLs. Read-only; `--json` for agents. It
+> cannot create accounts or tokens for you — those browser/OAuth
+> steps stay manual by design (see the automation audit in the
+> commit history / PR description).
+
 ---
 
 ## Part 1 — GitHub account + repo
