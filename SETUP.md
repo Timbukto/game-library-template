@@ -62,10 +62,12 @@ generates the real `data/games.json` and you commit it.
 
 Tell your AI agent to read this folder's `AGENT.md` and follow it.
 It needs: access to this repo (clone/push) and a way to read your
-Google Sheet (e.g. a Google Sheets connector) — authenticate through
-those tools' own flows, never by pasting passwords/tokens into chat.
-Cloudflare login is **not** needed for the agent: pushes deploy
-automatically and preview URLs are public.
+backend — a Google Sheets connector on the sheets backend, or
+Cloudflare/Wrangler credentials on its machine on the D1 backend
+(AGENT.md; never the private site's login, and never paste
+passwords/tokens into chat). Cloudflare login is **not** needed
+just to deploy: pushes deploy automatically and preview URLs are
+public.
 
 Git workflow the agent should use:
 
@@ -80,9 +82,10 @@ Git workflow the agent should use:
 Goal: two Cloudflare Pages projects from this one repo.
 `game-library` stays public and read-only; `game-library-private`
 adds editing behind Cloudflare Access for **`editor@example.com` only**,
-writing to the Sheet through a Pages Function. The Google
-service-account key lives **only** as a Cloudflare secret on the
-private project — never in git, never in `config.js`.
+writing to your backend through a Pages Function. (Sheets backend:
+the Google service-account key lives **only** as a Cloudflare
+secret on the private project — never in git, never in `config.js`.
+D1 backend: no key at all, just a database binding.)
 
 **Choose your write backend:** the Pages Function supports two
 backends behind the same auth/contract (code:
@@ -178,7 +181,7 @@ Sheet" link on the public site (that link exists only on the private
 build; an earlier Dec 8 decision to keep it public was superseded by
 the shipped build behavior).
 
-### Step F — Verify (acceptance checklist)
+### Step F — Verify (acceptance checklist, sheets backend; D1 verify is Step G.5)
 
 1. Phone (signed in as editor@example.com): change a tier → row shows
    saving → saved; open the Sheet and confirm that cell (col D/E at
@@ -206,8 +209,9 @@ the shipped build behavior).
    asserts the same for build outputs).
 
 Routine after private edits: the private UI confirms against the
-Sheet immediately, but ask your agent to refresh the snapshot
-(AGENT.md flow) so the repo and public site catch up.
+backend immediately, but ask your agent to refresh the snapshot
+(AGENT.md flow) so the repo catches up (on D1 the public site
+already reads live, so only the committed snapshot lags).
 
 ### Step G — Optional: D1 backend instead of the Sheet
 
@@ -339,7 +343,7 @@ remains one env var) until you delete it yourself.
   (Ctrl+F5). `_headers` already tells browsers/CDN to revalidate
   `/data/*` on every load.
 - **"Nothing on the shelves yet":** expected until the agent generates
-  `data/games.json` from the Sheet and that commit lands on `main`.
+  `data/games.json` from your backend and that commit lands on `main`.
 - **Wrong account signed in:** sign out, use a private/incognito
   window, and redo the sign-up/authorization as your personal
   account before creating anything.

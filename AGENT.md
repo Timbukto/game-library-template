@@ -373,7 +373,7 @@ agent's context, not when systems talk to each other. Follow this:
   The UI serializes its POSTs through a queue (tap order is preserved
   and snapshot adoptions cannot race a second in-flight POST), and
   each change carries `expectedValue` so a replay cannot overwrite a
-  newer Sheet edit; rapid taps on the same game still collapse to
+  newer backend edit; rapid taps on the same game still collapse to
   last-tap-wins if values change mid-burst. For bulk edits, prefer
   one Export batch (≤ 50/post) over n live taps — each tap otherwise
   hauls a full-snapshot response (~12 Sheets API calls per tap:
@@ -414,7 +414,7 @@ agent's context, not when systems talk to each other. Follow this:
 
 ## Snapshot cadence, freshness, and shopping dedupe
 
-**When to refresh — in batches, not per tap.** The Sheet is always
+**When to refresh — in batches, not per tap.** The backend is always
 current; the committed snapshot is only a publishing artifact. A
 private tap already shows the Worker-confirmed value in-tab, so
 public/deployed lag mid-session is fine. Refresh the **live
@@ -430,14 +430,14 @@ regenerated, never with real library data) when:
 - before a shopping/dedupe session, if the Sheet may have changed
   since `meta.generatedAt` (on d1: always export first — see
   "Shopping dedupe" below);
-- after manual bulk Sheet edits — especially row moves/deletes
+- after manual bulk Sheet edits (d1: bulk SQL edits instead) — especially row moves/deletes
   (refresh afterwards, and warn that pending browser exports should
   be regenerated: pending entries are keyed by platform + row);
 - public accuracy promptly matters, or on the periodic independent
   CSV audit (not for every publish).
 
 Don't refresh mid-burst or while intended edits are still only
-pending in a browser (pending = not in the Sheet, so not captured);
+pending in a browser (pending = not in the backend, so not captured);
 resolve/retry/export those first, or expect a follow-up refresh.
 
 **Freshness timestamps (known gap).** `meta.generatedAt` is a precise
@@ -457,7 +457,7 @@ On the d1 backend staleness *is* machine-checkable:
 see cataloging) — but the export-before-shopping rule above makes
 the check a formality there.
 
-**Probe safety (Worker capture).** The idempotent same-value probe is
+**Probe safety (Worker capture; sheets-path capture — d1 exports via Wrangler need no probe write).** The idempotent same-value probe is
 a real, title-checked write of the *deployed* value. Choose a
 low-risk, obscure target the user has not just edited (e.g. a
 Slop-tier / no-status game), avoid any game the user just named as
@@ -487,7 +487,7 @@ game in a bundle; DLC/season pass in Notes unless told otherwise).
 Checkout/payment is always the user's.
 
 **Merge authority.** Show the entry-level snapshot diff before
-merging, especially when the capture includes recent/unknown Sheet
+merging, especially when the capture includes recent/unknown backend
 edits. A one-off "merge it" is not standing permission — merge only
 after the user approves the preview/diff or explicitly tells you to
 ship (see Publishing below).
