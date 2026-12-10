@@ -44,7 +44,7 @@
     Played: "var(--dot-played)",
     Replay: "var(--dot-replay)",
   };
-  var STATUS_HINT = { "Up next": "not played yet", Played: "finished", Replay: "nostalgia urge" };
+  var STATUS_HINT = { Replay: "nostalgia urge" };
   var PREFERRED_PLATFORM_ORDER = ["Steam", "Epic", "Xbox", "Switch", "PC DRM-Free", "Wii U", "Mobile", "3DS"];
   var PAGE_SIZE = 200;
   var OVERLAY_KEY = "game-library-local-changes-v1";
