@@ -309,6 +309,7 @@ Also: never claim an edit "synced" before the Worker's read-back (`status: "ok"`
 - **Private URL shows the Access login but no data after signing in:** check the env vars in Step 5D — the Worker fails closed without `CF_ACCESS_AUD` + `CF_ACCESS_TEAM_DOMAIN`, and the audience tag must match the Access application.
 - **Covers missing for some titles:** check the `SGDB_API_KEY` secret is set (Step 6); misses are stored as `null` in `data/covers.json` — re-run with `--retry-missing`, or fix a wrong entry by hand. Lookups use the first search match, so obscure titles can mismatch.
 - **A tap says "not saved":** the Worker was unreachable; the edit is kept browser-local. Reconnect and it auto-retries; or Export the changes and hand the file to your agent.
+- **Still stuck anywhere in setup:** run `node tools/setup-doctor.mjs` — it checks local prerequisites and prints the next step (never secret values) — then, if needed, open a [setup-help issue](https://github.com/Timbukto/game-library-template/issues/new/choose) with the step number and doctor output. Never paste tokens, passwords, `.env` contents, service-account keys, spreadsheet IDs, or emails into an issue; rotate anything accidentally exposed.
 
 ## FAQ
 
@@ -340,6 +341,7 @@ Also: never claim an edit "synced" before the Worker's read-back (`status: "ok"`
 | `tools/games-cli.mjs` | Stats/search/validate/set-tier/set-status for the agent |
 | `tools/build-variant.mjs` | Builds the public (read-only) or private (sync) deployment dir |
 | `tools/fetch-covers.mjs` | Optional: caches SteamGridDB cover thumbnails in `data/covers.json` |
+| `tools/setup-doctor.mjs` | Read-only setup preflight: checks prerequisites and prints the remaining manual steps (no secret values) |
 | `tools/import-steam.mjs` | Optional: merges owned Steam games into the snapshot + writes `sheet-csv/Steam.csv` |
 | `sync-client.js` | Private build only: posts edits to the Worker |
 | `private/functions/api/changes.js` | Private build only: Pages Function write path (Access auth + title check; Sheets or D1 via `BACKEND`) |
