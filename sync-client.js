@@ -1,10 +1,11 @@
 // PRIVATE BUILD ONLY — shipped by tools/build-variant.mjs into
 // dist-private/ and never into the public build. Defines
 // window.__glSync, which app.js (mode "sync") calls after an optimistic
-// edit. The Worker (private/functions/api/changes.js) does the AGENT.md title
-// check against the Sheet, writes Tier (col D) / Status (col E) only on
-// an exact expectedTitle match, reads the cell back, and returns
-// per-change results plus a refreshed snapshot.
+// edit. The Worker (private/functions/api/changes.js) does the AGENT.md
+// title check against the configured backend (Google Sheet by default,
+// or Cloudflare D1 when BACKEND=d1), writes Tier/Status only on an exact
+// expectedTitle match, and returns per-change results plus a refreshed
+// snapshot.
 //
 // Same-origin POST: the private Pages project sits behind Cloudflare
 // Zero Trust Access (allowlist: your editor email only — see SETUP.md);

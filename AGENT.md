@@ -1,14 +1,18 @@
 # AGENT.md — contract for your AI agent
 
-You (the agent) maintain this Game Library's data. The Google Sheet is
-the source of truth; `data/games.json` in this folder is a snapshot
-mirror; the static web app displays the snapshot. Follow this file
-whenever the user asks you to refresh, sync, catalog, or apply changes.
-(Written for Muse with a Google Sheets connector; adapt the
-mechanics to your own tools, keep the data rules.)
+You (the agent) maintain this Game Library's data. The configured
+backend is the source of truth — a Google Sheet (`backend: "sheets"`,
+the default) or a Cloudflare D1/SQLite database (`backend: "d1"`, see
+"## D1 backend" below); `data/games.json` in this folder is a snapshot
+mirror either way, and the static web app displays the snapshot. Follow
+this file whenever the user asks you to refresh, sync, catalog, or
+apply changes. (Written for Muse with a Google Sheets connector;
+adapt the mechanics to your own tools, keep the data rules.) Determine
+the backend from `config.js` (`backend`, default `"sheets"` when
+absent) — the private Worker's env `BACKEND` must match it, and its
+responses carry the authoritative `backend` field.
 
-## Source Sheet
-
+## Source Sheet (sheets backend)
 - Identify the Sheet from `config.js` (`spreadsheetId`) or, if blank,
   from `data/games.json` `meta.spreadsheetId`, or ask the user / find
   their game-library spreadsheet via your connector. **Never assume a
@@ -51,6 +55,20 @@ mechanics to your own tools, keep the data rules.)
 5. If any tab read fails or returns zero data rows: retry once. Never
    ship a snapshot that silently drops a platform that previously had
    games — surface it to the user instead.
+
+**D1 variant (backend `d1`):** the source is the `games` table
+(`db/schema.sql`). Export + convert instead of steps 1–3:
+
+   ```
+   wrangler d1 execute <database-name> --remote --json --command "SELECT platform, sheet_row, title, date_acquired, notes, tier, status FROM games ORDER BY platform ASC, sheet_row ASC" > db/export.json
+   node tools/sql-to-json.mjs --in db/export.json --out data/games.json
+   ```
+
+   Then validate/stats as in step 4, cross-checking counts against
+   `SELECT platform, COUNT(*) ... GROUP BY platform` on the database.
+   Wrangler needs the user's Cloudflare login on this machine — never
+   ask for or handle their credentials; if Wrangler is unavailable,
+   say so and fall back to the Worker-captured snapshot path below.
 
 ### Schema (data/games.json)
 
@@ -120,12 +138,30 @@ For **each** change, in order:
 4. Read the target cell back and confirm it holds the value.
 5. Touch no other cells.
 
+**D1 variant (backend `d1`):** steps 1–4 collapse into ONE conditional
+UPDATE — the checks ride in the WHERE clause, so check+write are atomic
+and a zero-row match means stop and report, exactly as a title mismatch
+does above. (`column` in the change is the Sheet column letter; map
+D→`tier`, E→`status`, and translate values: `""` ↔ `Unrated`/`None`.)
+
+   ```sql
+   UPDATE games SET tier = '<new>', version = version + 1, updated_at = '<now ISO>'
+   WHERE platform = '<platform>' AND sheet_row = <row>
+     AND title = '<expectedTitle>' AND tier = '<expectedValue canonical>';
+   -- then: SELECT tier FROM games WHERE platform = ... AND sheet_row = ...;
+   --       confirm it holds <new> (changes()=1) before reporting success.
+   ```
+
+   With no `expectedValue` in the change, drop the last AND term (title
+   guard only), mirroring the Worker. Never blind-UPDATE by id/row
+   without the title (and expected-value) terms.
+
 When you edit the snapshot locally with `games-cli.mjs set-tier` /
 `set-status`, it records the pending write-back for you — apply it in
 the same session when possible, then remove that entry from
 `pending-writebacks.json` (or mark the batch done in your reply).
 
-After write-backs, regenerate `data/games.json` from the Sheet (refresh
+After write-backs, regenerate `data/games.json` from the backend (refresh
 procedure above) so meta counts/timestamps are truthful, and tell the
 user to redeploy/reload the hosted copy if it's published.
 
@@ -176,6 +212,17 @@ Then, if any change succeeded, it re-reads all tabs and returns a
 fresh normalised snapshot, which the private UI adopts so it always
 shows confirmed Sheet values — never just the optimistic edit.
 
+**Backend `d1`:** the same Pages Function with `BACKEND=d1` + a `DB`
+D1 binding instead title-checks *inside* one conditional UPDATE
+(`WHERE platform AND sheet_row AND title [+ expected tier/status]`,
+`version` incremented) — atomic, no read/write race window, and no
+Google calls at all; the snapshot is one `SELECT ... ORDER BY
+platform, sheet_row`. Refusal taxonomy, response shape, and the
+snapshot-pending rule are identical; responses carry `backend: "d1"`
+and no spreadsheet ID. `BACKEND` unset means `sheets` (existing
+Sheet deployments are unaffected by this code), an unknown value or
+`d1` without a binding fails closed with 500 and writes nothing.
+
 **Snapshot-pending rule:** the Worker does *not* commit to git.
 A successful private edit sets `snapshotPendingRefresh: true`; the
 committed `data/games.json` (and therefore the public site) stays
@@ -202,17 +249,22 @@ is shared by both paths, including `expectedValue`) and the manual
 write-back above still applies. Never claim an edit "synced" before
 the Worker's read-back (`status: "ok"`) confirms it.
 
-**Secrets:** the Google service-account key lives ONLY as the
-Cloudflare secret `GOOGLE_SERVICE_ACCOUNT_JSON` on the private Pages
-project (plus `SPREADSHEET_ID`, `ALLOWED_EMAIL`, `ALLOWED_PLATFORMS`,
-`CF_ACCESS_AUD`, `CF_ACCESS_TEAM_DOMAIN` vars). Never commit a key,
+**Secrets:** sheets backend — the Google service-account key lives
+ONLY as the Cloudflare secret `GOOGLE_SERVICE_ACCOUNT_JSON` on the
+private Pages project (plus `SPREADSHEET_ID` var). d1 backend — there
+is no key at all: the `DB` binding + `BACKEND=d1` var replace both.
+Either way plus `ALLOWED_EMAIL`, `ALLOWED_PLATFORMS`,
+`CF_ACCESS_AUD`, `CF_ACCESS_TEAM_DOMAIN` vars. Never commit a key,
 token, or `.env*`; `config.js` holds no credentials in any mode.
 Phase 1 is edits-only: no add-a-game in the UI yet (append-only rule
 in "Cataloging new purchases" still governs agent-side adds).
 
-Setup/recovery steps for a human are in SETUP.md Part 4. Worker logic
-is regression-tested locally with a mocked Sheets API:
-`node --test tools/worker.test.mjs`.
+Setup/recovery steps for a human are in SETUP.md Part 4 (Step G for
+the D1 backend). Worker logic is regression-tested locally with a
+mocked Sheets API (`node --test tools/worker.test.mjs`) and, for the
+D1 backend, against real in-memory SQLite via `node:sqlite`
+(`node --test tools/worker-d1.test.mjs tools/db-tools.test.mjs`;
+those two need Node 22+).
 
 ## Cataloging new purchases
 
@@ -223,7 +275,12 @@ don't insert/sort/delete mid-tab** unless the user explicitly asks:
 row numbers are write-back addresses, and moving rows invalidates
 pending browser-local changes (they're keyed by platform + row). If
 rows must move, refresh the snapshot afterwards and warn that pending
-exports from browsers should be regenerated.
+exports from browsers should be regenerated. **D1:** `INSERT` with
+`sheet_row = (SELECT COALESCE(MAX(sheet_row), 1) + 1 FROM games WHERE
+platform = '<platform>')` in the same statement — never reuse a row
+number, and never re-apply a full `db/seed.sql` to a non-empty
+database (`INSERT OR REPLACE` would reset `version`/`id`); the seed
+tool is for initial population of an empty database only.
 
 ## Optional cover art and Steam import
 
@@ -251,6 +308,9 @@ unless invoked. API keys come from env vars only (`SGDB_API_KEY`,
   snapshot per the procedure above before claiming the library is
   updated. Steam also lists playtest/test-server apps — delete
   unwanted rows in the Sheet, not by editing `games.json` alone.
+  **D1:** same import, but `INSERT` only the newly appended rows
+  (allocating `sheet_row` per the cataloging rule above) instead of
+  applying a full seed; then export/validate per the D1 refresh.
 
 ## Adding a new platform
 
@@ -260,7 +320,10 @@ data. For the private Worker: if `ALLOWED_PLATFORMS` is set on the
 private Pages project (SETUP.md sets it), add the tab there too —
 explicit env always wins; with the env unset the Worker discovers
 tabs from spreadsheet metadata automatically. Just report the new
-platform and its count to the user.
+platform and its count to the user. **D1:** platforms are just row
+values — inserts into the new platform name need no DDL; if
+`ALLOWED_PLATFORMS` is set, add it there (with the env unset the
+Worker discovers platforms from `SELECT DISTINCT platform`).
 
 ## Token-efficient operation (for agents)
 
@@ -280,6 +343,10 @@ agent's context, not when systems talk to each other. Follow this:
   one Export batch (≤ 50/post) over n live taps — each tap otherwise
   hauls a full-snapshot response (~12 Sheets API calls per tap:
   token + title/value reads + write + read-back + one read per tab).
+  On the D1 backend a tap is one conditional UPDATE + one snapshot
+  SELECT inside Cloudflare (no token, no per-tab reads), so per-tap
+  live edits are cheap there even in bursts — the batching advice
+  below is mainly about snapshot-commit cadence, not tap cost.
   See "Snapshot cadence" below.
 - **Refresh snapshots without flooding context.** Preferred path:
   capture the fresh snapshot from an authenticated private-session
@@ -394,17 +461,19 @@ If this folder lives in a GitHub repo deployed by Cloudflare Pages
 ## Known limitations to be transparent about
 
 - The public hosted page is read/display only. The private page (behind
-  Access) edits write through to the Sheet via the Worker with the
-  same title check, but the committed snapshot/public site lag until
-  your next snapshot refresh (`snapshotPendingRefresh`). Browser-local
-  edits (local mode, or Worker-unreachable fallback) don't reach the
-  Sheet until an export is applied by you. Never claim a browser
-  change "synced" before the read-back confirms it.
+  Access) edits write through to the configured backend (Sheet or D1)
+  via the Worker with the same title check, but the committed
+  snapshot/public site lag until your next snapshot refresh
+  (`snapshotPendingRefresh`). Browser-local edits (local mode, or
+  Worker-unreachable fallback) don't reach the backend until an export
+  is applied by you. Never claim a browser
+  change "synced" before the Worker confirms it.
 - `notes` are stripped from the public build/snapshot, displayed on
   the private build only, and searchable by you via the CLI JSON.
 - Tests run locally (and in GitHub Actions, `.github/workflows/test.yml`):
-  `node --test tools/worker.test.mjs tools/app-pending.test.mjs tools/build-variant.test.mjs tools/fetch-covers.test.mjs tools/import-steam.test.mjs`
-  (the last two cover `tools/fetch-covers.mjs` and `tools/import-steam.mjs`).
+  `node --test tools/worker.test.mjs tools/worker-d1.test.mjs tools/db-tools.test.mjs tools/app-pending.test.mjs tools/build-variant.test.mjs tools/fetch-covers.test.mjs tools/import-steam.test.mjs`
+  (covers/import-steam cover their tools; worker-d1/db-tools run the
+  D1 SQL against real SQLite and need Node 22+ for `node:sqlite`).
   `tools/testdata/*.csv` exercises the converter's edge cases
   (Notable/Legendary/Demo tiers, quoted commas). Re-run:
 

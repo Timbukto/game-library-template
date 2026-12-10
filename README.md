@@ -43,8 +43,9 @@ The token-light rules and the full contract live in AGENT.md.
 
 ## Why this way?
 
-- **You own the data.** The Sheet is the source of truth and exports
-  to CSV any time; the repo is a complete, clonable backup with full
+- **You own the data.** Your backend (Google Sheet or Cloudflare D1 —
+  see "Choose your backend" below) is the source of truth and exports
+  any time; the repo is a complete, clonable backup with full
   history (every snapshot refresh is a reviewable diff — roll back
   with `git revert`).
 - **No server to babysit.** Plain HTML/CSS/JS plus a JSON snapshot —
@@ -53,9 +54,9 @@ The token-light rules and the full contract live in AGENT.md.
 - **Private by design.** Optionally run two deployments from one
   repo: a **public read-only** copy (no edit UI, no write API, notes
   stripped) and a **private editable** copy behind Cloudflare Access
-  for one allowlisted editor, where taps save straight to the Sheet
-  through a title-checked Pages Function. Secrets live only in
-  Cloudflare's secret store — never in git.
+  for one allowlisted editor, where taps save straight to your backend
+  (Sheet or D1) through a title-checked Pages Function. Secrets live
+  only in Cloudflare's secret store — never in git.
 - **Works offline-ish, degrades gracefully.** Browser edits are kept
   locally and exported as a JSON diff for your agent if the sync
   service is unreachable.
@@ -69,15 +70,44 @@ The token-light rules and the full contract live in AGENT.md.
 
 ## How it works
 
-Google Sheet (source of truth) → `tools/csv-to-json.mjs` →
-`data/games.json` (snapshot) → static site on any free host. Edits
-made on the site flow back two ways: on the private build a tap saves
-straight to the Sheet through a Pages Function; otherwise the site
-exports one small JSON diff for your agent to apply. The same repo
-can build a **public read-only** copy and a **private editable** copy
-behind Cloudflare Access — see [SETUP.md](./SETUP.md) Part 4.
+Backend (source of truth) → snapshot tools (`tools/csv-to-json.mjs`
+for Sheets, `tools/sql-to-json.mjs` for D1) → `data/games.json`
+(snapshot) → static site on any free host. Edits made on the site flow
+back two ways: on the private build a tap saves straight to the
+backend through the Pages Function; otherwise the site exports one
+small JSON diff for your agent to apply. The same repo can build a
+**public read-only** copy and a **private editable** copy behind
+Cloudflare Access — see [SETUP.md](./SETUP.md) Part 4.
 
-## Build your Sheet
+## Choose your backend: Sheet or D1
+
+The private build's Pages Function writes to one of two backends
+behind the same Cloudflare Access auth and the same request/response
+contract (`config.js` `backend` + the Worker's `BACKEND` env var —
+unset means the default):
+
+|  | `sheets` (default) | `d1` |
+|---|---|---|
+| Source of truth | Google Sheet, one tab per platform | Cloudflare D1 (SQLite) `games` table — [`db/schema.sql`](./db/schema.sql) |
+| Edit a tap does | token exchange + title/value reads + write + read-back + re-read every tab (~12 API calls) | **one** conditional `UPDATE` (title/expected checks in the `WHERE`) + one `SELECT` snapshot |
+| Race window | checks and write are separate calls — another writer can slip between them (TOCTOU) | none: check+write are atomic; stale replays get `conflict` |
+| Credentials | Google service-account secret shared as Editor on one Sheet | none — a `DB` binding; nothing to leak or rotate |
+| Human editing | the Sheet UI | SQL (dashboard console / Wrangler / your agent) |
+| Snapshot refresh | CSV export → `csv-to-json` | Wrangler export → `sql-to-json` |
+| Free-tier ceiling | Google API quotas | hard caps (5M rows read/day, 100k written/day, 5 GB) — on Workers Free, exceeding them **errors, never bills** |
+
+Either way the committed `data/games.json` snapshot, public/private
+builds, git history, and browser pending-edit flow are unchanged —
+switching back is one env var (export D1 first; see
+[SETUP.md](./SETUP.md) Step G). The `game-library-standalone` edition
+is the static/Sheets-only variant of this same app.
+
+Your library is ~1,000 rows either way, so pick by editing style:
+Sheets if you like clicking around a spreadsheet, D1 if you'd rather
+write SQL. Setup: SETUP.md Part 4 (Sheets steps A+D, D1 step G).
+
+## Build your Sheet (sheets backend)
+
 
 1. At [sheets.google.com](https://sheets.google.com), create a blank
    spreadsheet and name it (e.g. "Game Library").
@@ -221,6 +251,8 @@ node tools/games-cli.mjs search <query> [--platform Steam]
 node tools/games-cli.mjs validate
 node tools/games-cli.mjs set-tier Gud --platform Steam --row 12
 node tools/games-cli.mjs set-status "Up next" --platform Xbox --title "Forza Horizon 5"
+node tools/json-to-sql.mjs --in data/games.json --out db/seed.sql   # D1: snapshot -> seed SQL (initial seed only)
+node tools/sql-to-json.mjs --in db/export.json --out data/games.json # D1: wrangler export -> snapshot
 ```
 
 `set-*` updates `data/games.json` and appends to
@@ -231,8 +263,9 @@ AGENT.md for the write-back protocol.
 ## Adding a platform
 
 Add the tab to the Sheet, export it as `<Tab Name>.csv`, re-run the
-converter. The app discovers platforms from the data — no code changes,
-no enum edits, no migration.
+converter. (D1: platforms are just row values — insert rows with the
+new platform name, export, done.) The app discovers platforms from
+the data — no code changes, no enum edits, no migration.
 
 ## Optional: cover art and Steam import
 
@@ -280,19 +313,21 @@ stays blank.
 | `index.html` | Page skeleton |
 | `styles.css` | All styling (light/dark, no framework) |
 | `app.js` | Library UI: search, views, filters, dot menu, local edits, export/import, optional live Sheet read |
-| `config.js` | Your deployment's title/handle, Sheet link/ID, live-mode toggle |
+| `config.js` | Your deployment's title/handle, backend (`sheets`|`d1`), Sheet link/ID, live-mode toggle |
+| `db/schema.sql` | D1/SQLite table definition for the optional D1 backend |
 | `config.example.js` | Blank template config for sharing/forking |
 | `data/games.json` | Snapshot the site displays (ships with the 6-game example; replace with your real library) |
 | `data/games.example.json` | 6-game example (`?data=./data/games.example.json`) |
 | `data/pending-writebacks.json` | Created by `games-cli.mjs set-*`; agent applies then clears |
 | `tools/csv-to-json.mjs` | Sheet tab CSVs → snapshot, with tier/status normalization |
+| `tools/json-to-sql.mjs` / `tools/sql-to-json.mjs` | D1 backend: snapshot → seed SQL (initial seed) / wrangler export → snapshot |
 | `tools/games-cli.mjs` | Stats/search/validate/set-tier/set-status for the agent |
 | `tools/build-variant.mjs` | Builds the public (read-only) or private (sync) deployment dir |
 | `tools/fetch-covers.mjs` | Optional: caches SteamGridDB cover thumbnails in `data/covers.json` |
 | `tools/import-steam.mjs` | Optional: merges owned Steam games into the snapshot + writes `sheet-csv/Steam.csv` |
 | `sync-client.js` | Private build only: posts edits to the Worker |
-| `private/functions/api/changes.js` | Private build only: Pages Function write path (Access auth + Sheet title-check); copied to `dist-private/functions/` by the build tool |
-| `tools/worker.test.mjs` | Worker tests with a mocked Sheets API (`node --test`) |
+| `private/functions/api/changes.js` | Private build only: Pages Function write path (Access auth + title check; Sheets or D1 backend via `BACKEND` env); copied to `dist-private/functions/` by the build tool |
+| `tools/worker.test.mjs` / `tools/worker-d1.test.mjs` / `tools/db-tools.test.mjs` | Worker tests: mocked Sheets API, and D1 SQL against real SQLite (`node --test`; D1 tests need Node 22+) |
 | `wrangler.public.toml` / `wrangler.private.toml` | Per-deployment Pages configs |
 | `tools/testdata/` | Tiny CSV fixtures covering normalization edge cases |
 | `AGENT.md` | The contract for your Muse agent |

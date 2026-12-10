@@ -84,6 +84,20 @@ writing to the Sheet through a Pages Function. The Google
 service-account key lives **only** as a Cloudflare secret on the
 private project — never in git, never in `config.js`.
 
+**Choose your write backend:** the Pages Function supports two
+backends behind the same auth/contract (code:
+`private/functions/api/changes.js`, env `BACKEND`):
+
+- **`sheets` (default):** the Google Sheet above (Steps A + D). No
+  `BACKEND` var needed — unset means sheets, so existing deployments
+  are unaffected.
+- **`d1`:** Cloudflare D1 (SQLite) instead of the Sheet — one atomic
+  conditional UPDATE per tap (no OAuth token exchange, no 4-call
+  read/write/read-back sequence, no check-then-write race), free-tier
+  hard caps with **no overage billing on the Workers Free plan**
+  (exceeding a limit errors until the daily reset). Step G below;
+  it replaces Steps A/D's Google pieces, everything else is shared.
+
 Do these in order. Steps 1–2 need only your clicks; nothing is
 pre-filled beyond what's written here. (The feature branch should be
 reviewed and merged to `main` first — production deploys build from
@@ -134,8 +148,9 @@ secrets:
 
 | Name | Kind | Value |
 |---|---|---|
-| `GOOGLE_SERVICE_ACCOUNT_JSON` | **Secret** | Paste the full step-A key JSON |
-| `SPREADSHEET_ID` | Variable | The Sheet ID (in `config.js`) |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | **Secret** | Paste the full step-A key JSON (sheets backend only) |
+| `SPREADSHEET_ID` | Variable | The Sheet ID (in `config.js`) (sheets only) |
+| `BACKEND` | Variable | Omit for `sheets` (default); set `d1` for the D1 backend (Step G) |
 | `ALLOWED_EMAIL` | Variable | `editor@example.com` |
 | `ALLOWED_PLATFORMS` | Variable | `Steam,Epic,Xbox,Switch,PC DRM-Free,Wii U,Mobile,3DS` |
 | `CF_ACCESS_AUD` | Variable | Audience tag from step C |
@@ -147,7 +162,8 @@ in git, chat, or `config.js`. The Worker **requires** `CF_ACCESS_AUD`
 (fail-closed); there is also a dev-only `ALLOW_HEADER_ONLY_AUTH=1`
 opt-in for local testing — never set that on the deployed project.
 If you ever delete `ALLOWED_PLATFORMS`, the Worker instead discovers
-tabs from the spreadsheet metadata (minus `Cover`).
+tabs from the spreadsheet metadata (minus `Cover`) — or, on the D1
+backend, platforms via `SELECT DISTINCT platform FROM games`.
 
 ### Step E — Switch the public project to the read-only build
 
@@ -189,6 +205,59 @@ remains, per the owner's Dec 8 decision).
 Routine after private edits: the private UI confirms against the
 Sheet immediately, but ask your agent to refresh the snapshot
 (AGENT.md flow) so the repo and public site catch up.
+
+### Step G — Optional: D1 backend instead of the Sheet
+
+Do this *instead of* Step A's Google service account and Step D's
+Google rows (Steps B, C, E and the Access vars are shared). Order
+matters: seed and bind **before** flipping `BACKEND`, so no edit ever
+lands without a home; the Sheet stays untouched (and switch-back
+remains one env var) until you delete it yourself.
+
+1. **Create the database.** Dashboard → Workers & Pages → D1 →
+   Create database (name e.g. `game-library`), or with Wrangler
+   logged in: `wrangler d1 create game-library`. Note its database
+   ID if you use the Wrangler-CLI path in step 3.
+2. **Schema + seed** (from this repo folder; `wrangler` must be
+   logged in as the account that owns the database):
+
+   ```
+   node tools/json-to-sql.mjs --in data/games.json --out db/seed.sql
+   wrangler d1 execute game-library --remote --file=db/schema.sql
+   wrangler d1 execute game-library --remote --file=db/seed.sql
+   ```
+
+   `db/seed.sql` is generated scratch (gitignored) — never commit it,
+   and never re-apply it to a non-empty database (it would reset
+   `version`/`id`; AGENT.md "Cataloging").
+3. **Bind it to the private Pages project.** Dashboard → project
+   `game-library-private` → Settings → Bindings → Add → D1 database:
+   variable name **`DB`**, database = the one from step 1. (Wrangler
+   CLI alternative: uncomment the `[[d1_databases]]` block in
+   `wrangler.private.toml` with your database_id.)
+4. **Flip the switches, then redeploy.** On the private project set
+   variable `BACKEND=d1`; in `config.js` set `backend: "d1"` (the
+   build tool also accepts `--backend d1`, which overrides config
+   for that build). Redeploy the private project. The Worker fails
+   closed with a 500 (writing nothing) if `BACKEND=d1` but the `DB`
+   binding is missing, so a half-done flip is loud, not corrupt.
+   The Google secret/`SPREADSHEET_ID` can stay set (unused in d1
+   mode) until you have verified, then delete them.
+5. **Verify.** Dashboard → D1 → your database → Console:
+   `SELECT platform, COUNT(*) FROM games GROUP BY platform;` must
+   match `node tools/games-cli.mjs stats`. Then on the phone change
+   a tier → saved; re-run `SELECT title, tier, version FROM games
+   WHERE platform='Steam' AND sheet_row=<row>;` — value updated,
+   `version` incremented by 1. Stale-tab test: open the private tab
+   *before* the phone edit, tap a different value on the same game
+   after it → refused as `conflict`, phone value intact.
+6. **Ongoing (replaces the Sheet refresh):** exports via Wrangler +
+   `tools/sql-to-json.mjs` per AGENT.md's D1 variant; the committed
+   snapshot/public site still refresh in batches exactly as before.
+7. **Switch back:** set `BACKEND=sheets` (and `backend: "sheets"`),
+   redeploy. Edits made in D1 since the last export exist only in
+   D1 — export first (`tools/sql-to-json.mjs` → CSVs for the Sheet
+   via your agent) or they won't be in the Sheet.
 
 ## Optional later
 

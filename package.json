@@ -7,7 +7,9 @@
     "start": "npx --yes serve .",
     "example": "node tools/csv-to-json.mjs --input-dir tools/testdata --out data/games.example.json",
     "covers": "node tools/fetch-covers.mjs",
-    "steam": "node tools/import-steam.mjs"
+    "steam": "node tools/import-steam.mjs",
+    "db:seed-sql": "node tools/json-to-sql.mjs",
+    "db:export": "node tools/sql-to-json.mjs"
   },
   "engines": {
     "node": ">=18"

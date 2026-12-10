@@ -28,6 +28,14 @@
   function isSync() { return EDIT_MODE === "sync"; }
   var SHEET_ID = CONFIG.spreadsheetId || "";
   var SHEET_URL = CONFIG.sheetUrl || (SHEET_ID ? "https://docs.google.com/spreadsheets/d/" + SHEET_ID + "/edit" : "");
+  // Deployment backend (config.js, set by tools/build-variant.mjs):
+  // "sheets" (Google Sheet, default) or "d1" (Cloudflare D1 database).
+  // Only affects user-facing wording here — the Worker picks its own
+  // backend from its BACKEND env var and both share the same wire shape.
+  var BACKEND = CONFIG.backend === "d1" ? "d1" : "sheets";
+  var STORE_LABEL = BACKEND === "d1" ? "database" : "Sheet";
+  var STORE_THE = BACKEND === "d1" ? "the database" : "the Google Sheet";
+  var STORE_YOUR = BACKEND === "d1" ? "your database" : "your Google Sheet";
 
   var STATUS_ORDER = ["Up next", "Playing", "Played", "Replay"];
   var STATUS_VAR = {
@@ -178,7 +186,7 @@
     var meta = fieldMeta(entry, field);
     if (!meta || !meta.expectedTitle) return "recorded before edit tracking";
     if (meta.expectedTitle !== base.title) return "row title changed since the edit";
-    if (meta.baseValue !== base[field]) return "Sheet value changed since the edit";
+    if (meta.baseValue !== base[field]) return STORE_LABEL + " value changed since the edit";
     return null;
   }
 
@@ -385,7 +393,7 @@
   function renderHeader() {
     var d = state.derived;
     if (!d || d.total === 0) {
-      els.subline.textContent = "Your games across every platform, synced from your Google Sheet.";
+      els.subline.textContent = "Your games across every platform, synced from " + STORE_YOUR + ".";
       els.statsChips.innerHTML = "";
     } else {
       els.subline.innerHTML =
@@ -393,10 +401,10 @@
         (d.platforms.length === 1 ? " platform" : " platforms") +
         ". Each game can carry a tier and one status dot — no tag means Unrated, no dot means no status yet. " +
         (isPublic()
-          ? "This public copy is read-only — statuses and tiers reflect the Sheet snapshot."
+          ? "This public copy is read-only — statuses and tiers reflect the " + STORE_LABEL + " snapshot."
           : isSync()
-            ? "Tap a dot to change either one; edits save straight to the Google Sheet."
-            : "Tap a dot to change either one; export the changes for your agent to write back to your Google Sheet.");
+            ? "Tap a dot to change either one; edits save straight to " + STORE_THE + "."
+            : "Tap a dot to change either one; export the changes for your agent to write back to " + STORE_YOUR + ".");
       els.statsChips.innerHTML = d.platforms.map(function (p) {
         return '<span class="stat-chip"><b>' + d.platformCounts[p] + "</b> " + escapeHtml(p) + "</span>";
       }).join("");
@@ -591,7 +599,7 @@
       els.countRight.textContent = "";
       container.innerHTML =
         '<div class="empty"><b>Nothing on the shelves yet</b>' +
-        "<p>The snapshot (data/games.json) is empty. Ask your agent to refresh it from your Google Sheet — the exact " +
+        "<p>The snapshot (data/games.json) is empty. Ask your agent to refresh it from " + STORE_YOUR + " — the exact " +
         "prompt is in AGENT.md — or load the bundled example snapshot to see how the library looks.</p>" +
         '<div class="action"><button type="button" class="primarybtn" id="loadExampleBtn">Load example snapshot</button></div></div>';
       return;
@@ -899,7 +907,7 @@
       markFieldOutcome(key, change.field, err.kind === "refused" ? "refused" : "network", err.message);
       saveOverlay(overlay);
       renderAll();
-      setNotice("Couldn’t save to the Sheet (" + err.message + "). The edit is kept only in this browser — not in the Sheet. Use “Export changes” (fallback) or try again.", false);
+      setNotice("Couldn’t save to " + STORE_THE + " (" + err.message + "). The edit is kept only in this browser — not in " + STORE_THE + ". Use “Export changes” (fallback) or try again.", false);
       return;
     }
     var result = resp && resp.results && resp.results[0];
@@ -929,7 +937,7 @@
       syncState[key] = "saved";
       syncSavedAt = new Date();
       renderAll();
-      setNotice("Saved to the Google Sheet ✓. The published snapshot refreshes once your agent regenerates it (see AGENT.md).", true);
+      setNotice("Saved to " + STORE_THE + " ✓. The published snapshot refreshes once your agent regenerates it (see AGENT.md).", true);
       var savedKey = key;
       setTimeout(function () {
         if (syncState[savedKey] === "saved") { delete syncState[savedKey]; renderAll(); }
@@ -949,7 +957,7 @@
     markFieldOutcome(key, change.field, "refused", result.message || result.status);
     saveOverlay(overlay);
     renderAll();
-    setNotice("Not saved — " + (result.message || result.status) + " Nothing was written to the Sheet. Your edit stays pending in this browser if it differs from the snapshot — check the row, then Retry pending, Discard pending, or Export changes for your agent.", false);
+    setNotice("Not saved — " + (result.message || result.status) + " Nothing was written to " + STORE_THE + ". Your edit stays pending in this browser if it differs from the snapshot — check the row, then Retry pending, Discard pending, or Export changes for your agent.", false);
   }
 
   // Replay pending overlay entries through the same syncChange path a
@@ -1025,7 +1033,7 @@
         }
         var notes = [];
         if (skippedConflict) {
-          notes.push(skippedConflict + " pending edit(s) conflict with the current Sheet rows (title or value changed since they were made) — review the highlighted rows, then Discard pending and re-apply, or set the field back to its snapshot value.");
+          notes.push(skippedConflict + " pending edit(s) conflict with the current " + STORE_LABEL + " rows (title or value changed since they were made) — review the highlighted rows, then Discard pending and re-apply, or set the field back to its snapshot value.");
         }
         if (skippedOrphan) {
           notes.push(skippedOrphan + " pending edit(s) belong to games no longer in the snapshot — kept, not deleted; Discard pending to drop them.");
@@ -1056,7 +1064,7 @@
       return;
     }
     if (!window.confirm("Discard " + count + " pending local change" + (count === 1 ? "" : "s") +
-      "?\n\nThey will NOT be written to the Google Sheet, and the affected rows will revert to the snapshot values.")) {
+      "?\n\nThey will NOT be written to " + STORE_THE + ", and the affected rows will revert to the snapshot values.")) {
       setNotice("Discard cancelled — pending changes kept.", true);
       return;
     }
@@ -1067,7 +1075,7 @@
     state.games = applyOverlay(state.snapshotGames);
     renderAll();
     setNotice("Discarded " + count + " pending local change" + (count === 1 ? "" : "s") +
-      " — nothing was written to the Sheet for them; rows reverted to the snapshot values.", true);
+      " — nothing was written to " + STORE_THE + " for them; rows reverted to the snapshot values.", true);
   }
 
   if (els.retryPendingBtn) els.retryPendingBtn.addEventListener("click", function () { retryPendingSync({ manual: true }); });
@@ -1385,7 +1393,7 @@
       spreadsheetId: SHEET_ID || (state.meta && state.meta.spreadsheetId) || null,
       changes: changes,
     });
-    setNotice("Exported " + changes.length + " change(s). Give the downloaded JSON to your agent and ask it to write them back to the Sheet (see AGENT.md)." + skippedNote, true);
+    setNotice("Exported " + changes.length + " change(s). Give the downloaded JSON to your agent and ask it to write them back to " + STORE_THE + " (see AGENT.md)." + skippedNote, true);
   }
   els.exportBtn.addEventListener("click", exportChanges);
 
@@ -1426,12 +1434,12 @@
     if (!el) return;
     if (isPublic()) {
       el.textContent =
-        "This public copy is read-only: dots, tiers, and counts reflect the latest published snapshot of the Google Sheet. " +
+        "This public copy is read-only: dots, tiers, and counts reflect the latest published snapshot of " + STORE_THE + ". " +
         "A long title stays on one line — tap it to scroll and read the full name.";
     } else if (isSync()) {
       el.textContent =
         "Tap a game\u2019s dot to open its menu: pick a status — or No status to clear it — or mark it Gud to keep it, or Slop to file it as Slop. " +
-        "Edits save straight to the Google Sheet (each row shows saving / saved / not saved). If saving fails, the edit stays pending in this browser and retries automatically on reload or reconnect — or use Retry pending, Discard pending, or Export changes above. " +
+        "Edits save straight to " + STORE_THE + " (each row shows saving / saved / not saved). If saving fails, the edit stays pending in this browser and retries automatically on reload or reconnect — or use Retry pending, Discard pending, or Export changes above. " +
         "A long title stays on one line — tap it to scroll and read the full name.";
     }
   })();

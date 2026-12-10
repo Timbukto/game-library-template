@@ -14,6 +14,19 @@
 // path discovers platforms from the data itself, so new Sheet tabs need
 // no config change there.
 //
+// backend selects where private-build edits are saved (the Pages
+// Function in private/functions/api/changes.js):
+//   "sheets" — Google Sheet (default; needs GOOGLE_SERVICE_ACCOUNT_JSON
+//              + SPREADSHEET_ID on the private project, see SETUP.md).
+//   "d1"     — Cloudflare D1 database (SQLite; needs a DB binding +
+//              BACKEND=d1 on the private project, db/schema.sql seeded
+//              via tools/json-to-sql.mjs — see SETUP.md Step G). The
+//              two must match their counterparts on the Worker, and
+//              either backend refreshes the same data/games.json
+//              snapshot (tools/sql-to-json.mjs for D1).
+// Deployed builds copy this value into the generated config.js via
+// tools/build-variant.mjs (--backend overrides it at build time).
+//
 // editMode selects the deployment flavour (app.js):
 //   "local"  — browser-local edits + Export changes for your agent
 //              (the original behaviour; default here for local copies).
@@ -31,5 +44,6 @@ window.GAME_LIBRARY_CONFIG = {
   libraryHandle: "",
   preferLiveSheet: false,
   liveTabs: [],
+  backend: "sheets",
   editMode: "local",
 };

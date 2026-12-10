@@ -7,9 +7,22 @@
 # Access allowing your editor email only (see SETUP.md).
 #
 # Required Pages env vars / secrets on THIS project only (never in git):
-#   GOOGLE_SERVICE_ACCOUNT_JSON (secret) — Sheet editor service account
-#   SPREADSHEET_ID, ALLOWED_EMAIL=editor@example.com, ALLOWED_PLATFORMS
+#   Sheets backend (default): GOOGLE_SERVICE_ACCOUNT_JSON (secret),
+#     SPREADSHEET_ID
+#   D1 backend (optional): BACKEND=d1 + the DB binding below; then the
+#     Google secret/SPREADSHEET_ID are unused. See SETUP.md Step G.
+#   Either way: ALLOWED_EMAIL=editor@example.com, ALLOWED_PLATFORMS
 #   CF_ACCESS_AUD, CF_ACCESS_TEAM_DOMAIN
+#
+# D1 backend binding — uncomment after creating the database
+# (`wrangler d1 create game-library` or dashboard -> D1), paste the
+# real database_id, apply db/schema.sql + seed (SETUP.md Step G).
+# Dashboard deploys instead use Settings -> Bindings (variable DB);
+# this block is for Wrangler CLI deploys of this variant.
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "game-library"
+# database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
 name = "game-library-private"
 compatibility_date = "2025-01-01"
 pages_build_output_dir = "dist-private"
