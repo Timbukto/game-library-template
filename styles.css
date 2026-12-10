@@ -305,7 +305,7 @@ h1 .handle { color: var(--accent-ink); }
 .gamerow {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-height: 44px;
   min-width: 0;
   overflow: hidden;
@@ -319,7 +319,7 @@ h1 .handle { color: var(--accent-ink); }
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;   /* generous tap target around the 10px dot */
+  width: 30px;   /* tap target around the 10px dot, kept slim */
   height: 36px;
   flex: none;
   border: none;
@@ -331,7 +331,7 @@ h1 .handle { color: var(--accent-ink); }
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
+  width: 24px;
   height: 36px;
   flex: none;
 }
