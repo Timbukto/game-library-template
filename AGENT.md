@@ -67,8 +67,13 @@ responses carry the authoritative `backend` field.
    Then validate/stats as in step 4, cross-checking counts against
    `SELECT platform, COUNT(*) ... GROUP BY platform` on the database.
    Wrangler needs the user's Cloudflare login on this machine — never
-   ask for or handle their credentials; if Wrangler is unavailable,
-   say so and fall back to the Worker-captured snapshot path below.
+   ask for or handle their credentials; a scoped
+   `CLOUDFLARE_API_TOKEN` (D1 edit on this account) also works and is
+   narrower than a full Wrangler login. The agent does **not** log
+   into the private site for this path (Access is for humans; the
+   Worker-captured probe path below is the only one needing an
+   Access browser session, and it's the fallback). If Wrangler is
+   unavailable, say so and fall back to that Worker-captured path.
 
 ### Schema (data/games.json)
 
