@@ -445,12 +445,17 @@
     els.exportCount.textContent = String(changeCount);
     els.exportBtn.disabled = changeCount === 0;
 
-    if (isSync() && BACKEND === "d1") {
-      // Live D1 reads make snapshot-file import redundant in sync
-      // mode: Reload refetches /api/games, and an imported older
-      // snapshot would become a stale base for pending/conflict
-      // checks. (Local mode keeps Import: a plain static/file copy
-      // has no /api/games endpoint to reload from.)
+    if (isSync()) {
+      // Sync mode button minimalism: Reload (always visible) is the
+      // live refresh; Export is rescue-only for unsent edits, so it
+      // appears only while pending entries exist (like Retry/Discard
+      // below). Import is hidden in all sync modes: Reload fetches
+      // the live endpoint (d1) or the freshly deployed snapshot
+      // (sheets), and an imported older file would become a stale
+      // base for pending/conflict checks. (Local mode keeps both
+      // visible: Export is its write-back path and Import its
+      // snapshot refresh, with no endpoint to reload from.)
+      els.exportBtn.hidden = changeCount === 0;
       els.importBtn.hidden = true;
     }
 
