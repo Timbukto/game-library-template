@@ -369,7 +369,9 @@
   function dotHtml(status, size, hollow) {
     size = size || 10;
     if (status === "None") {
-      if (!hollow) return '<span class="dot" aria-hidden="true" style="width:' + size + 'px;height:' + size + 'px"></span>';
+      // Faint hollow ring everywhere (rows, legend, dot menu) — the
+      // same quiet "no status" marker in each context, never an
+      // invisible empty span that reads as a missing/broken row.
       var s = Math.max(6, size - 3);
       return '<span class="dot hollow" aria-hidden="true" style="width:' + s + 'px;height:' + s + 'px"></span>';
     }
