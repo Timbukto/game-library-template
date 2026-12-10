@@ -680,7 +680,7 @@
 
     var slice = visible.slice(0, state.renderLimit);
     var note = state.view === "slop"
-      ? '<p class="spamnote">The spam folder: games marked Slop are kept in the library, just filed out of the main list. Open a game&rsquo;s dot menu and choose Remove from Slop to bring one back.</p>'
+      ? '<p class="spamnote">The spam folder: games marked Slop are kept in the library, just filed out of the main list. Open a game&rsquo;s dot menu and choose Not Slop to bring one back.</p>'
       : "";
     var more = visible.length > state.renderLimit
       ? '<div class="showmore"><button type="button" id="showMoreBtn">Show more (' + (visible.length - state.renderLimit) + " remaining)</button></div>"
@@ -793,25 +793,25 @@
     if (game.tier !== "Gud") {
       parts.push(menuButton(
         'data-pick-tier="Gud" role="menuitem" aria-label="Mark ' + escapeHtml(game.title) + ' as Gud"',
-        starIcon(15) + '<span class="grow">Mark as Gud</span>'
+        dotHtml(game.status, 10, false, "Gud") + '<span class="grow">Is Gud</span>'
       ));
     }
     if (game.tier !== "Slop") {
       parts.push(menuButton(
         'data-pick-tier="Slop" role="menuitem" aria-label="Mark ' + escapeHtml(game.title) + ' as Slop"',
-        slimeIcon(15) + '<span class="grow">Mark as Slop</span>'
+        dotHtml(game.status, 10, false, "Slop") + '<span class="grow">Is Slop</span>'
       ));
     }
     if (game.tier === "Gud") {
       parts.push(menuButton(
         'data-pick-tier="Unrated" role="menuitem" aria-label="Remove Gud from ' + escapeHtml(game.title) + '"',
-        '<span class="tierdot none" aria-hidden="true"></span><span class="grow">Remove Gud</span>'
+        dotHtml(game.status, 10, false, "Unrated") + '<span class="grow">Not Gud</span>'
       ));
     }
     if (game.tier === "Slop") {
       parts.push(menuButton(
         'data-pick-tier="Unrated" role="menuitem" aria-label="Remove ' + escapeHtml(game.title) + ' from Slop"',
-        '<span class="tierdot none" aria-hidden="true"></span><span class="grow">Remove from Slop</span>'
+        dotHtml(game.status, 10, false, "Unrated") + '<span class="grow">Not Slop</span>'
       ));
     }
     el.innerHTML = parts.join("");
