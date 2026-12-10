@@ -445,6 +445,15 @@
     els.exportCount.textContent = String(changeCount);
     els.exportBtn.disabled = changeCount === 0;
 
+    if (isSync() && BACKEND === "d1") {
+      // Live D1 reads make snapshot-file import redundant in sync
+      // mode: Reload refetches /api/games, and an imported older
+      // snapshot would become a stale base for pending/conflict
+      // checks. (Local mode keeps Import: a plain static/file copy
+      // has no /api/games endpoint to reload from.)
+      els.importBtn.hidden = true;
+    }
+
     // Pending-change controls: Retry replays not-yet-Sheet-confirmed
     // overlay entries through the sync path (sync mode only); Discard
     // drops them locally (nothing reaches the Sheet). Both appear only
