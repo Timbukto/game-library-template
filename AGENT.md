@@ -327,6 +327,18 @@ deleted *tail* row's title lingers in the Sheet until cleared
 there by hand (the dry-run's `extraRowsBeyondD1` reports it).
 There is no remove in the web UI (Phase 1 is edits-only).
 
+**Net-zero CRUD test (agent verification, d1):** to prove the
+insert/remove loop on a deployment, run this cycle and report
+counts only (before/after allocations + totals; redirect Wrangler
+output to files): record Steam/Xbox `MAX(sheet_row)` + total →
+single `db-insert` (Steam, title `ZZ TEST Single Insert Delete Me`)
+→ batch `db-insert --in` (two Xbox `ZZ TEST ...` titles, one
+Gud/Up next) → verify allocated rows + total +3 → remove all
+three with `db-remove` (expect 1 deletion + 0-row verification
+each) → verify original total and zero `ZZ TEST` rows → export
+to scratch (`db/export.json`) + validate/stats only. No git
+commits, no snapshot commit, no Sheet sync for a test cycle.
+
 ## Optional cover art and Steam import
 
 Added Dec 2026. Two optional, zero-dependency tools; neither runs
