@@ -113,7 +113,7 @@ Opening `index.html` via `file://` will fail to fetch `data/games.json` (browser
 
 For the click-by-click version of this step, follow [SETUP.md](../SETUP.md) Parts 1–2. The short version:
 
-1. Put this folder in a GitHub repo (private recommended — the snapshot contains your library data; you can flip it later). Do not check "Add a README" / ".gitignore" / license when creating it — this folder already has its own files.
+1. Put this folder in a GitHub repo (**private recommended** — the snapshot contains your library data; you can flip it later). Easiest from the template repo page: **Use this template → Create a new repository**, visibility **Private**, **Include all branches unchecked**, then clone your copy locally. Don't use Fork — a fork stays public like its parent and can't be made private. (Already have the folder locally? Create an empty private repo — don't check "Add a README" / ".gitignore" / license — and upload/push its contents; see SETUP.md Part 1.)
 2. In Cloudflare: Workers & Pages → Create → Pages → Connect to Git → select the repo. Project name `game-library`, production branch `main`, framework preset **None**, build command empty, build output directory `/`.
 3. Switch the project to the read-only build: Settings → Builds → build command `node tools/build-variant.mjs --variant public --out dist-public`, build output directory `dist-public`. Redeploy.
 
