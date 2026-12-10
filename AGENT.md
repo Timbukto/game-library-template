@@ -315,6 +315,17 @@ NOT edited directly in d1 mode; mirror to it afterwards only via
 current. Never re-apply a full `db/seed.sql` to a non-empty
 database (`INSERT OR REPLACE` would reset `version`/`id`); the seed
 tool is for initial population of an empty database only.
+**Removing a game (d1):** confirm the exact platform+row+title from
+a fresh export (`games-cli search`), generate
+`tools/db-remove.mjs --platform .. --sheet-row .. --title ..`,
+apply via Wrangler (expect exactly 1 deletion + verification
+SELECT returning 0 rows), then export-refresh. Browser-local
+pending edits for that row become orphaned (kept, surfaced —
+warn the user). If mirroring to the Sheet, note
+`sync-sheet` rewrites only up to D1's new max row per tab: a
+deleted *tail* row's title lingers in the Sheet until cleared
+there by hand (the dry-run's `extraRowsBeyondD1` reports it).
+There is no remove in the web UI (Phase 1 is edits-only).
 
 ## Optional cover art and Steam import
 
@@ -526,7 +537,7 @@ If this folder lives in a GitHub repo deployed by Cloudflare Pages
 - `notes` are stripped from the public build/snapshot, displayed on
   the private build only, and searchable by you via the CLI JSON.
 - Tests run locally (and in GitHub Actions, `.github/workflows/test.yml`):
-  `node --test tools/worker.test.mjs tools/worker-d1.test.mjs tools/db-tools.test.mjs tools/db-insert.test.mjs tools/games-endpoint.test.mjs tools/sync-sheet.test.mjs tools/app-pending.test.mjs tools/build-variant.test.mjs tools/fetch-covers.test.mjs tools/import-steam.test.mjs`
+  `node --test tools/worker.test.mjs tools/worker-d1.test.mjs tools/db-tools.test.mjs tools/db-insert.test.mjs tools/db-remove.test.mjs tools/games-endpoint.test.mjs tools/sync-sheet.test.mjs tools/app-pending.test.mjs tools/build-variant.test.mjs tools/fetch-covers.test.mjs tools/import-steam.test.mjs`
   (covers/import-steam cover their tools; worker-d1/db-tools/games-
   endpoint/sync-sheet run the D1 SQL against real SQLite and need
   Node 22+ for `node:sqlite`).
