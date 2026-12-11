@@ -437,12 +437,12 @@
       els.subline.innerHTML =
         "<strong>" + d.total + " games</strong> across " + d.platforms.length +
         (d.platforms.length === 1 ? " platform" : " platforms") +
-        ". Each game can carry a tier and one status dot — no tag means Unrated, no dot means no status yet. " +
+        ". No tag means Unrated; no dot means no status yet. " +
         (isPublic()
-          ? "This public copy is read-only — statuses and tiers reflect the " + STORE_LABEL + " snapshot."
+          ? "This copy is read-only."
           : isSync()
-            ? "Tap a dot to change either one; edits save straight to " + STORE_THE + "."
-            : "Tap a dot to change either one; export the changes for your agent to write back to " + STORE_YOUR + ".");
+            ? "Tap a dot to set a status or tier; edits save to " + STORE_THE + "."
+            : "Tap a dot to set a status or tier, then export the changes for your agent.");
       // Per-platform counts live once, in the Platform filter row
       // inside the controls panel (no duplicate header stat chips).
     }
