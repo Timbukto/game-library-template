@@ -5,7 +5,7 @@
   --surface-alt: #eceef1;
   --text: #16181d;
   --dim: #4c5261;
-  --faint: #7a8194;
+  --faint: #646b7c; /* >=4.5:1 on bg, surface, and surface-alt (was #7a8194 at 3.57:1) */
   --border: #dde0e6;
   --accent: #b97e10;
   --accent-ink: #8a5d05;
@@ -35,7 +35,7 @@
     --surface-alt: #1f232a;
     --text: #eceef2;
     --dim: #aab0bf;
-    --faint: #767e90;
+    --faint: #89909f; /* >=4.5:1 on bg, surface, and surface-alt (was #767e90 at 4.28:1 on surface) */
     --border: #262b33;
     --accent: #f5c542;
     --accent-ink: #f5c542;
