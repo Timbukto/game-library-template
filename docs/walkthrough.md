@@ -166,7 +166,7 @@ Redeploy the private project after setting these. Never put the key in git, chat
 
 ### 5E — Verify (acceptance checklist)
 
-1. Phone (signed in as the editor): change a tier → row shows saving → saved; open the Sheet and confirm that cell (column D/E at that row) holds the value; reload on laptop → same value.
+1. Mobile (signed in as the editor): change a tier → row shows saving → saved; open the Sheet and confirm that cell (column D/E at that row) holds the value; reload on laptop → same value.
 2. Title-mismatch: rename that game's title in the Sheet, then try the stale edit from an already-open private tab → refused with a reason, nothing written. (Rename it back afterwards.)
 3. Public URL signed out: all games load, no edit affordances, and (browser devtools Network) no write requests fire.
 4. Private URL signed out / wrong account: blocked at Access before any data loads (5C.4).
@@ -197,7 +197,7 @@ This looks up each title on SteamGridDB and caches the thumbnail URL in `data/co
 
 The whole covers automation can be set up remotely from any browser — no laptop, no local tools. The workflow runs on GitHub Actions whenever `data/games.json` changes, and you can also run it by hand.
 
-1. **Get a free SteamGridDB key** on your phone at [steamgriddb.com](https://www.steamgriddb.com/profile/preferences/api) (Profile → Preferences → API).
+1. **Get a free SteamGridDB key** on your mobile device at [steamgriddb.com](https://www.steamgriddb.com/profile/preferences/api) (Profile → Preferences → API).
 2. **Add it as a repo secret.** In your repo: Settings → Secrets and variables → Actions → New repository secret. Name: `SGDB_API_KEY`. Value: the key from step 1.
 3. **Add the workflow file.** In your repo: Add file → Create new file. Name it `.github/workflows/covers.yml` and paste this in:
 
