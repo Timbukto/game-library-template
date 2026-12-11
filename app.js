@@ -370,19 +370,21 @@
 
   // ---------- rendering: header, legend, tabs, chips ----------
   var STAR_PATH = "M12 2.2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3l-6.2 3.8 1.6-7L2 9.4l7.1-.6z";
-  // Slop blob: irregular amoeba/puddle silhouette (sags where the Gud star
-  // points up). Chosen from rendered candidates at 10/15/16/24px for
-  // star-like visual mass; a satellite drip was dropped as noise at 15px.
-  var SLIME_PATH = "M21.2 12.0C21.5,13.1 20.5,14.7 19.7 15.7C19.0,16.7 17.9,17.5 16.8 18.0C15.8,18.5 14.6,18.5 13.5 18.7C12.5,18.8 11.7,18.8 10.4 18.9C9.2,19.0 7.1,19.9 6.1 19.4C5.0,18.9 4.2,17.1 4.1 15.8C4.0,14.6 5.2,13.2 5.4 12.0C5.7,10.8 5.2,9.9 5.5 8.9C5.8,7.8 6.2,6.6 7.0 5.7C7.7,4.8 8.8,3.6 10.0 3.3C11.2,2.9 13.0,2.9 13.9 3.5C14.9,4.1 15.2,6.2 15.9 7.1C16.7,8.0 17.4,8.1 18.3 9.0C19.2,9.8 21.0,10.9 21.2 12.0Z";
+  // Slop glyph: poop-emoji outline silhouette (tiered stack with a curl
+  // tip), chosen from rendered candidates at 10/15/16/24/48/96px — the
+  // pinched tiers + curl read instantly as the poop shape while a plain
+  // mound read as a cloud. Rendered at size+7 (vs star's +5) so its
+  // visual mass matches the star's at row size.
+  var SLIME_PATH = "M13.6 3.0C15.2 3.2 16.4 4.6 16.5 6.4C15.8 7.0 15.6 7.8 16.2 8.5C17.7 9.1 18.7 10.4 18.8 12.0C18.0 12.7 17.9 13.5 18.6 14.2C20.0 15.1 21.0 16.7 20.8 18.5C20.6 19.8 19.5 20.5 18.1 20.6L5.9 20.6C4.5 20.5 3.4 19.8 3.2 18.5C3.0 16.7 4.0 15.1 5.4 14.2C4.6 13.5 4.5 12.7 5.2 12.0C5.3 10.4 6.3 9.1 7.9 8.5C7.5 7.8 7.6 7.0 8.2 6.4C8.8 4.8 10.2 3.6 11.9 3.2C12.5 3.0 13.1 2.9 13.6 3.0Z";
   function dotHtml(status, size, hollow, tier) {
     size = size || 10;
     var gud = tier === "Gud";
     var slop = tier === "Slop";
     if (status === "None") {
       if (slop) {
-        // Slop + no status: hollow blob outline, matching the hollow
+        // Slop + no status: hollow poop outline, matching the hollow
         // circle/star "No status" markers' shape language.
-        var bs = size + 5;
+        var bs = size + 7;
         return '<svg class="dot slop-dot" width="' + bs + '" height="' + bs + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="color:var(--faint);opacity:0.7"><path d="' + SLIME_PATH + '" fill="none" stroke="currentColor" stroke-width="3"/></svg>';
       }
       if (gud) {
@@ -409,11 +411,11 @@
       return '<svg class="dot gud-dot" width="' + gs + '" height="' + gs + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="color:' + STATUS_VAR[status] + '"><path d="' + STAR_PATH + '" fill="currentColor"/></svg>';
     }
     if (slop) {
-      // Slop: blob-shaped marker in the STATUS color — shape encodes
+      // Slop: poop-shaped marker in the STATUS color — shape encodes
       // tier, color encodes status, for every tier. A Slop game
       // you're still trying out shows its Playing/Up next color on
-      // the blob instead of hiding status behind the tier tag.
-      var bs2 = size + 5;
+      // the poop instead of hiding status behind the tier tag.
+      var bs2 = size + 7;
       return '<svg class="dot slop-dot" width="' + bs2 + '" height="' + bs2 + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="color:' + STATUS_VAR[status] + '"><path d="' + SLIME_PATH + '" fill="currentColor"/></svg>';
     }
     return '<span class="dot" aria-hidden="true" style="width:' + size + 'px;height:' + size + 'px;background:' + STATUS_VAR[status] + '"></span>';
@@ -543,9 +545,9 @@
   }
 
   // ---------- rendering: rows ----------
-  // Tier marker shapes are drawn by dotHtml: star = Gud, blob =
+  // Tier marker shapes are drawn by dotHtml: star = Gud, poop =
   // Slop, circle = otherwise (fill = status color; hollow outline
-  // when no status). Toggling star/blob <-> plain dot is just
+  // when no status). Toggling star/poop <-> plain dot is just
   // marking/unmarking the tier in the dot menu. These representative
   // glyphs serve the legend + dot-menu tier options.
   function starIcon(size) {
@@ -555,7 +557,7 @@
     return '<svg class="tiericon slopicon" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="' + SLIME_PATH + '"/></svg>';
   }
   // No tier tags: tier is encoded by the status marker's shape
-  // (dotHtml — star Gud / blob Slop / circle otherwise), so a
+  // (dotHtml — star Gud / poop Slop / circle otherwise), so a
   // second icon in the tags area would just duplicate the signal.
 
   function rowHtml(g) {
@@ -774,9 +776,9 @@
     return "<button type=\"button\" " + attrs + ">" + innerHtml + "</button>";
   }
 
-  // Fixed-width centered slot so circle/star/blob glyphs of different
+  // Fixed-width centered slot so circle/star/poop glyphs of different
   // widths share one center line in the menu (a bare 10px circle
-  // otherwise sits visibly left of 15px stars/blobs).
+  // otherwise sits visibly left of 15px stars/poops).
   function menuIcon(html) {
     return '<span class="menuicon">' + html + "</span>";
   }
