@@ -370,7 +370,10 @@
 
   // ---------- rendering: header, legend, tabs, chips ----------
   var STAR_PATH = "M12 2.2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3l-6.2 3.8 1.6-7L2 9.4l7.1-.6z";
-  var SLIME_PATH = "M12 2.7C9.8 7 4.4 11 4.4 15.2c0 4.2 3.4 7.1 7.6 7.1s7.6-2.9 7.6-7.1C19.6 11 14.2 7 12 2.7Z";
+  // Slop blob: irregular amoeba/puddle silhouette (sags where the Gud star
+  // points up). Chosen from rendered candidates at 10/15/16/24px for
+  // star-like visual mass; a satellite drip was dropped as noise at 15px.
+  var SLIME_PATH = "M21.2 12.0C21.5,13.1 20.5,14.7 19.7 15.7C19.0,16.7 17.9,17.5 16.8 18.0C15.8,18.5 14.6,18.5 13.5 18.7C12.5,18.8 11.7,18.8 10.4 18.9C9.2,19.0 7.1,19.9 6.1 19.4C5.0,18.9 4.2,17.1 4.1 15.8C4.0,14.6 5.2,13.2 5.4 12.0C5.7,10.8 5.2,9.9 5.5 8.9C5.8,7.8 6.2,6.6 7.0 5.7C7.7,4.8 8.8,3.6 10.0 3.3C11.2,2.9 13.0,2.9 13.9 3.5C14.9,4.1 15.2,6.2 15.9 7.1C16.7,8.0 17.4,8.1 18.3 9.0C19.2,9.8 21.0,10.9 21.2 12.0Z";
   function dotHtml(status, size, hollow, tier) {
     size = size || 10;
     var gud = tier === "Gud";
@@ -426,7 +429,7 @@
       items +
       '<span class="legend-item">' + dotHtml("None", 11, true) + "No status</span>" +
       '<span class="legend-item"><span style="color:var(--dot-played)">' + starIcon(16) + "</span>Gud</span>" +
-      '<span class="legend-item"><span style="color:var(--text)">' + slimeIcon(16) + "</span>Slop</span>" +
+      '<span class="legend-item"><span style="color:var(--slop-mark)">' + slimeIcon(16) + "</span>Slop</span>" +
       '<span class="hint">' + (isPublic() ? "the dot shows each game\u2019s status" : "tap a dot to pick a status") + "</span></div>";
     els.legendTop.innerHTML = html;
   }
