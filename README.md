@@ -18,7 +18,7 @@ Stores can't see each other: Steam knows nothing of your Xbox shelf, no bundle p
 - **Cross-platform deals:** the 90%-off Switch complete edition flagged against the base game already in your Steam library.
 - **Series completion:** Resident Evil 2 and 4 owned; the agent finds 0, 1, 5, and Code Veronica at their lowest prices, zero repeats.
 
-Software used to be built for human eyes. This kit is built for your AI: a machine-readable inventory plus a written contract, queried in the seconds before a purchase. Agents also remember in markdown, and markdown drifts. This library is ground truth instead: structured data whose counts must reconcile, with git history behind every change.
+This kit is built for both you and your AI: a site you can browse, and a machine-readable inventory plus a written contract your agent queries in the seconds before a purchase. Agents remember in markdown, and markdown drifts. This library is ground truth instead: structured data whose counts must reconcile, with git history behind every change.
 
 Track what you own in your own vocabulary: tiers (**Gud / Slop / Unrated**) and play-status dots (**Up next / Playing / Played / Replay**). Platforms are just Sheet tabs (or column values): add one and the site picks it up with no code change. One tap on a dot sets both: the shape carries the tier (star = Gud, poop = Slop, circle = otherwise), the color carries the status:
 
