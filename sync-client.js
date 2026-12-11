@@ -19,7 +19,7 @@
 //               was redirected to the Access login page (expired
 //               session): do not auto-replay blindly; surface it and let
 //               the user Retry manually after signing in / inspecting.
-// Messages include the underlying error name/status so a phone failure
+// Messages include the underlying error name/status so a mobile failure
 // (e.g. Safari's "Load failed") can be reported verbatim.
 (function () {
   "use strict";

@@ -210,7 +210,7 @@ the shipped build behavior).
 
 ### Step F — Verify (acceptance checklist, sheets backend; D1 verify is Step G.5)
 
-1. Phone (signed in as editor@example.com): change a tier → row shows
+1. Mobile (signed in as editor@example.com): change a tier → row shows
    saving → saved; open the Sheet and confirm that cell (col D/E at
    that row) holds the value; reload on laptop → same value.
 2. Title-mismatch: rename that game's title in the Sheet, then try
@@ -282,12 +282,12 @@ remains one env var) until you delete it yourself.
    mode) until you have verified, then delete them.
 5. **Verify.** Dashboard → D1 → your database → Console:
    `SELECT platform, COUNT(*) FROM games GROUP BY platform;` must
-   match `node tools/games-cli.mjs stats`. Then on the phone change
+   match `node tools/games-cli.mjs stats`. Then on mobile change
    a tier → saved; re-run `SELECT title, tier, version FROM games
    WHERE platform='Steam' AND sheet_row=<row>;` — value updated,
    `version` incremented by 1. Stale-tab test: open the private tab
-   *before* the phone edit, tap a different value on the same game
-   after it → refused as `conflict`, phone value intact.
+   *before* the mobile edit, tap a different value on the same game
+   after it → refused as `conflict`, mobile value intact.
 6. **Ongoing (replaces the Sheet refresh):** exports via Wrangler +
    `tools/sql-to-json.mjs` per AGENT.md's D1 variant; the committed
    snapshot/public site still refresh in batches exactly as before.
