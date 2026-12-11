@@ -24,6 +24,10 @@ db/export-*.json
 # Wrangler local state
 .wrangler/
 
+# TasteSkill advisory-checker working files (audit output; never committed)
+.taste-skill/
+shots/
+
 # Local scratch / OS noise
 .env
 .env.*
