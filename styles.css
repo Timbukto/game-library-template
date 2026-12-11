@@ -19,7 +19,7 @@
   --dot-up: #2f7df6;
   --dot-playing: #1faa4d;
   --dot-played: #d9a400;
-  --dot-replay: #9b4dca;
+  --dot-replay: #5f259f; /* Purple Heart ribbon purple (Cable 67115) */
   --shadow: 0 1px 2px rgba(16, 18, 22, 0.06), 0 8px 24px -18px rgba(16, 18, 22, 0.35);
   --radius: 10px;
 }
@@ -49,7 +49,7 @@
     --dot-up: #4f96ff;
     --dot-playing: #35c463;
     --dot-played: #eab616;
-    --dot-replay: #bb74e0;
+    --dot-replay: #a775df; /* ribbon hue/saturation, lightness raised for dark surfaces */
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 28px -18px rgba(0, 0, 0, 0.8);
   }
 }
