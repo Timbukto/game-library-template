@@ -12,7 +12,7 @@
 
 Track what you own with your own vocabulary: tiers (**Gud / Slop / Unrated**) and play-status dots (**Up next / Playing / Played / Replay**). Platforms are just Sheet tabs (or just values in a column): add one, and the site picks it up with no code change.
 
-One tap on a dot sets both. The shape carries the tier (star = Gud, blob = Slop, circle = otherwise) and the color carries the status, with Replay in Purple Heart ribbon purple:
+One tap on a dot sets both. The shape carries the tier (star = Gud, poop = Slop, circle = otherwise) and the color carries the status, with Replay in Purple Heart ribbon purple:
 
 <img src="docs/screenshots/dot-menu.jpg" alt="Dot menu open on a Gud game's Playing status, with tier-shaped status options and Is Slop / Not Gud choices" width="420">
 
