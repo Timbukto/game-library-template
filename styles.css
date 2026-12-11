@@ -14,6 +14,7 @@
   --slop-bg: #eceef1;
   --slop-ink: #6a707c;
   --slop: #b44424;
+  --slop-mark: #6b6f2a; /* representative Slop glyph (legend); rows use status color */
   --chip-on-bg: #16181d;
   --chip-on-ink: #ffffff;
   --dot-up: #2f7df6;
@@ -44,6 +45,7 @@
     --slop-bg: #23262c;
     --slop-ink: #9aa0ac;
     --slop: #e0683f;
+    --slop-mark: #9aa55c;
     --chip-on-bg: #eceef2;
     --chip-on-ink: #14161a;
     --dot-up: #4f96ff;
