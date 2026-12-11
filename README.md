@@ -10,6 +10,20 @@
 
 **What's in the kit:** the backend layout (Sheet tabs or the D1 schema), the site, the agent contract ([AGENT.md](./AGENT.md)), the tools, and the hosting guide. No coding required: the agent does the building, you do the deciding.
 
+## Why an agent needs this library before it shops
+
+Stores can't see each other. Steam knows nothing about your Xbox shelf, the eShop has never heard of your DRM-free PC library, and no bundle page will warn you that you've already bought half its contents. Every checkout is an island, and you are the only integration layer, usually discovering the duplicate from the receipt.
+
+Agents change the economics of that failure. An agent can scan a fifteen-game bundle, compare editions across platforms, and hunt a series' gaps in seconds. Point it at this library and every candidate gets checked against one machine-readable inventory covering every platform, edition, tier, and status, before money moves. The agent proposes. The library vetoes.
+
+Three buys it saves you from:
+
+- **The bundle that is mostly yours already.** A headline bundle drops with fifteen games. Your agent prices only the titles missing from your library and tells you what the bundle really costs per new game, so you stop paying bundle prices for your own collection.
+- **The cross-platform double-buy.** The complete edition is 90% off on Switch. Your agent finds the base game and both expansions already in your Steam library and flags the duplicate before you pay twice for it.
+- **The series with holes in it.** You own Resident Evil 2 and 4. Your agent walks the full series across Steam, Xbox, and Switch, finds 0, 1, 5, and Code Veronica at their lowest prices, and assembles the completion run with zero repeats.
+
+That is the job this kit exists to do. Software used to be built for human eyes: dashboards to read, buttons to click, storefronts to browse. This kit is built for your AI. Its interface is a machine-readable inventory plus a written contract your agent follows, because the tireless shopper in this new arrangement is your agent, and it needs facts in a form it can act on at machine speed. Launchers catalogue one store; spreadsheets rot the week you make them. This is a cross-platform inventory built to be queried in the seconds before a purchase, so your agent stops buying games you already own.
+
 Track what you own with your own vocabulary: tiers (**Gud / Slop / Unrated**) and play-status dots (**Up next / Playing / Played / Replay**). Platforms are just Sheet tabs (or just values in a column): add one, and the site picks it up with no code change.
 
 One tap on a dot sets both. The shape carries the tier (star = Gud, poop = Slop, circle = otherwise) and the color carries the status, with Replay in Purple Heart ribbon purple:
