@@ -200,6 +200,7 @@
   // fails quietly for the expected-absence case (404); unexpected load
   // errors still warn.
   var covers = {};
+  var coversLoaded = false; // true once covers.json actually loaded (see rowHtml)
   function coverKey(title) {
     return String(title || "").replace(/[™®©]/g, "").trim().replace(/\s+/g, " ").toLowerCase();
   }
@@ -220,6 +221,7 @@
       }
       var doc = await resp.json();
       covers = (doc && doc.covers) || {};
+      coversLoaded = true;
       renderAll();
     } catch (err) {
       console.warn("covers.json not loaded: " + err.message);
@@ -580,7 +582,10 @@
       dot +
       (coverUrl(g)
         ? '<img class="cover" src="' + escapeHtml(coverUrl(g)) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
-        : '<span class="cover cover-none" aria-hidden="true"></span>') +
+        // Placeholder only when covers.json loaded (keeps titles aligned on
+        // partial hit rates); with no covers file at all, render no slot
+        // instead of a column of empty grey boxes.
+        : coversLoaded ? '<span class="cover cover-none" aria-hidden="true"></span>' : "") +
       '<div class="titlebox"><p class="marquee' + (g.tier === "Slop" ? " dim" : "") + '" data-marquee title="' + escapeHtml(g.title) + '">' +
       '<span class="marquee-inner">' + escapeHtml(g.title) + "</span></p>" +
       // Notes are shown on the private build only (public snapshot strips them).
