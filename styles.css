@@ -477,6 +477,20 @@ h1 .handle { color: var(--accent-ink); }
   color: var(--accent-ink);
 }
 
+/* Hover/press feedback (rows shift ground; no lift on list rows) */
+.gamerow:hover { background: var(--surface-alt); }
+.gamerow:hover .ptag { background: var(--surface); }
+.dotbtn:hover { background: var(--surface-alt); }
+.gamerow, .dotbtn, .action-chip, .viewtab, .pchip, .primarybtn, .ghostbtn, .showmore button {
+  transition: background-color 0.15s ease, transform 0.05s ease;
+}
+.action-chip:active, .viewtab:active, .pchip:active, .primarybtn:active, .ghostbtn:active, .showmore button:active {
+  transform: translateY(1px);
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
 /* Dot pop-up menu */
 .dotmenu {
   position: fixed;
