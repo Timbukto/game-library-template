@@ -116,7 +116,7 @@ h1 .handle { color: var(--accent-ink); }
   display: inline-flex;
   align-items: baseline;
   gap: 6px;
-  min-height: 36px;
+  min-height: 44px;
   padding: 8px 12px;
   border-radius: var(--radius);
   border: 1px solid var(--border);
@@ -178,7 +178,7 @@ h1 .handle { color: var(--accent-ink); }
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 16px;
   border-radius: 999px;
   border: 1px solid var(--border);
@@ -216,7 +216,7 @@ h1 .handle { color: var(--accent-ink); }
 .searchbox { position: relative; flex: 1; min-width: 240px; }
 .searchbox input {
   width: 100%;
-  min-height: 42px;
+  min-height: 44px;
   border-radius: var(--radius);
   border: 1px solid var(--border);
   background: var(--bg);
@@ -231,21 +231,21 @@ h1 .handle { color: var(--accent-ink); }
   transform: translateY(-50%);
   background: none;
   border: none;
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 10px;
   font-size: 18px;
   line-height: 1;
   color: var(--faint);
 }
 .sortselect {
-  min-height: 42px;
+  min-height: 44px;
   border-radius: var(--radius);
   border: 1px solid var(--border);
   background: var(--bg);
   padding: 8px 10px;
   font-size: 15px;
 }
-.platformrow, .viewrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.platformrow, .viewrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .rowlabel {
   width: 74px;
   flex: none;
@@ -259,7 +259,7 @@ h1 .handle { color: var(--accent-ink); }
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
+  min-height: 44px;
   padding: 5px 12px;
   border-radius: 999px;
   border: 1px solid var(--border);
@@ -319,8 +319,8 @@ h1 .handle { color: var(--accent-ink); }
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;   /* tap target around the 10px dot, kept slim */
-  height: 36px;
+  width: 36px;   /* 44px-tall tap target around the 10px dot */
+  height: 44px;
   flex: none;
   border: none;
   border-radius: 8px;
@@ -331,8 +331,8 @@ h1 .handle { color: var(--accent-ink); }
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 36px;
+  width: 36px;
+  height: 44px;
   flex: none;
 }
 /* Cover thumbnail (data/covers.json); blank placeholder keeps titles aligned */
@@ -443,7 +443,7 @@ h1 .handle { color: var(--accent-ink); }
   justify-content: center;
 }
 .showmore button {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 18px;
   border-radius: var(--radius);
   border: 1px solid var(--border);
@@ -457,7 +457,7 @@ h1 .handle { color: var(--accent-ink); }
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 38px;
+  min-height: 44px;
   padding: 8px 16px;
   border-radius: var(--radius);
   border: none;
@@ -467,7 +467,7 @@ h1 .handle { color: var(--accent-ink); }
   font-size: 14px;
 }
 .ghostbtn {
-  min-height: 38px;
+  min-height: 44px;
   padding: 8px 14px;
   border-radius: var(--radius);
   border: 1px solid var(--border);
@@ -494,7 +494,7 @@ h1 .handle { color: var(--accent-ink); }
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 12px;
   border: none;
   background: none;
@@ -512,6 +512,22 @@ h1 .handle { color: var(--accent-ink); }
 #repoCredit { font-size: 11px; color: var(--faint); margin-top: 28px; }
 #repoCredit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 #repoCredit a:hover { opacity: 0.8; }
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -48px;
+  z-index: 60;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
+  border-radius: var(--radius);
+  background: var(--chip-on-bg);
+  color: var(--chip-on-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.skip-link:focus-visible { top: 12px; }
 .sr-only {
   position: absolute;
   width: 1px; height: 1px;
