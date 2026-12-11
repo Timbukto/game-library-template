@@ -37,7 +37,7 @@ One tap on a dot sets both. The shape carries the tier (star = Gud, poop = Slop,
 - **You own the data.** Your backend (a Google Sheet by default, or a Cloudflare D1 SQLite database if you'd rather write SQL) is the source of truth and exports any time. The repo is a complete, clonable backup with full history: every snapshot is a reviewable diff, and you can roll back with `git revert`.
 - **Every platform counts.** Steam, Epic, Xbox, Switch, Wii U, 3DS, mobile, DRM-free: consoles and handhelds are first-class tabs here.
 - **Shareable and agent-readable.** A public link for friends; the backend and `data/games.json` for your agent, which can check ownership before you buy.
-- **Phone-editable.** On the private build, a tap saves straight to your backend. On D1 that's one atomic SQL update per tap, with no check-then-write race.
+- **Mobile-editable.** On the private build, a tap saves straight to your backend. On D1 that's one atomic SQL update per tap, with no check-then-write race.
 - **No server to babysit.** Plain HTML/CSS/JS plus a JSON snapshot. Host it free almost anywhere (Cloudflare Pages, Netlify, GitHub Pages).
 
 ## Agent-assisted, in creation and in use
