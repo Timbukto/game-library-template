@@ -671,10 +671,10 @@
       var upNext = visible.filter(function (g) { return g.status === "Up next"; });
       var html = "";
       if (playing.length) {
-        html += '<h3 class="grouphead">Playing now <span class="count">' + playing.length + " game" + (playing.length === 1 ? "" : "s") + '</span></h3><ul class="gamelist">' + rowsHtml(playing) + "</ul>";
+        html += '<h2 class="grouphead">Playing now <span class="count">' + playing.length + " game" + (playing.length === 1 ? "" : "s") + '</span></h2><ul class="gamelist">' + rowsHtml(playing) + "</ul>";
       }
       if (upNext.length) {
-        html += '<h3 class="grouphead' + (playing.length ? " spaced" : "") + '">Up next <span class="count">' + upNext.length + " game" + (upNext.length === 1 ? "" : "s") + '</span></h3><ul class="gamelist">' + rowsHtml(upNext) + "</ul>";
+        html += '<h2 class="grouphead' + (playing.length ? " spaced" : "") + '">Up next <span class="count">' + upNext.length + " game" + (upNext.length === 1 ? "" : "s") + '</span></h2><ul class="gamelist">' + rowsHtml(upNext) + "</ul>";
       }
       container.innerHTML = html;
       return;
