@@ -59,3 +59,7 @@ Please open an issue on the [template repo](https://github.com/Timbukto/game-lib
 - **Never paste secrets**: no API tokens, passwords, `.env` contents, Google service-account JSON/private keys, spreadsheet IDs, or personal emails. If one was exposed, rotate/revoke it first. For a suspected security issue (credentials/access control), don't post details publicly: contact the [repo owner](https://github.com/Timbukto) through GitHub instead.
 
 Your own deployment's data questions (a wrong tier on your site, say) belong with your agent and your fork. Upstream issues are for the kit itself.
+
+## Support upstream
+
+If this kit stops you buying your own games twice, an optional tiny sponsorship helps cover the cheap-model tokens used to develop, test, and document it upstream: [github.com/sponsors/Timbukto](https://github.com/sponsors/Timbukto). No pressure and no perks — just small models, supervised by a human. Everyday edits on your own copy cost zero agent tokens; sponsorships support the kit, not your hosting. Forked your own library? Point your own `FUNDING.yml` at yourself.
